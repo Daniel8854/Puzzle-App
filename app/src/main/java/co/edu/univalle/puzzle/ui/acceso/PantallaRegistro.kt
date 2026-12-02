@@ -79,7 +79,7 @@ fun ContenidoRegistro(estado: EstadoRegistro, acciones: AccionesRegistro) {
             error = estado.errorNombre)
         CampoAcceso("Correo electrónico", estado.correo, acciones.cambiarCorreo, "tu@correo.com",
             error = estado.errorCorreo, teclado = KeyboardType.Email)
-        CampoAcceso("Contraseña", estado.contrasena, acciones.cambiarContrasena, "Mínimo 8 caracteres",
+        CampoAcceso("Contraseña", estado.contrasena, acciones.cambiarContrasena, "8+ con mayúscula, número y símbolo",
             error = estado.errorContrasena, esContrasena = true)
         CampoAcceso("Confirmar contraseña", estado.confirmacion, acciones.cambiarConfirmacion,
             "Repite tu contraseña", error = estado.errorConfirmacion, esContrasena = true)

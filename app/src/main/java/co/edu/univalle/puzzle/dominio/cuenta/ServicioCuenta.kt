@@ -31,7 +31,7 @@ enum class ErrorCuenta(val mensaje: String) {
     CREDENCIALES_INCORRECTAS("Correo o contraseña incorrectos"),
     CORREO_EN_USO("Este correo ya está registrado"),
     NOMBRE_EN_USO("Ese nombre de jugador ya está en uso"),
-    CONTRASENA_DEBIL("La contraseña debe tener al menos 8 caracteres"),
+    CONTRASENA_DEBIL("Contraseña muy débil: usa 8 o más caracteres con mayúscula, minúscula, número y símbolo"),
     CORREO_INVALIDO("Escribe un correo válido"),
     SIN_CONEXION("Sin conexión. Revisa tu internet e inténtalo de nuevo"),
     CANCELADO("Se canceló el inicio de sesión"),

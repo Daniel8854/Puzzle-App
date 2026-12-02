@@ -82,8 +82,8 @@ class AccesoViewModelsTest {
     private fun registroLleno(vm: RegistroViewModel) {
         vm.cambiarNombre("Jugador")
         vm.cambiarCorreo("jugador@correo.com")
-        vm.cambiarContrasena("secreto123")
-        vm.cambiarConfirmacion("secreto123")
+        vm.cambiarContrasena("Secreto#123")
+        vm.cambiarConfirmacion("Secreto#123")
         vm.cambiarMayorDeEdad(true)
         vm.cambiarAceptoPrivacidad(true)
     }
