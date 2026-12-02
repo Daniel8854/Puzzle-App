@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.motor.Dificultad
+import co.edu.univalle.puzzle.ui.juego.formatoPuntos
 import co.edu.univalle.puzzle.ui.navegacion.Rutas
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
@@ -116,7 +117,8 @@ private fun ContenidoInicio(
             Titulo("Tu progreso")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Dato("${estado.completadas}", "Completados")
-                Dato("—", "Récord ${estado.dificultad.tamano}×${estado.dificultad.tamano}")
+                val n = estado.dificultad.tamano
+                Dato(estado.records[n]?.let(::formatoPuntos) ?: "—", "Récord ${n}×${n}")
                 Dato("—", "Ranking")
             }
 

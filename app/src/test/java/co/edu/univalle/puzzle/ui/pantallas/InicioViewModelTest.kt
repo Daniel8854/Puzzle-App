@@ -37,6 +37,8 @@ class InicioViewModelTest {
         val hechas = MutableStateFlow(3)
         override suspend fun nombre() = nombreJugador
         override fun completadas() = hechas
+        val mejores = MutableStateFlow(mapOf(3 to 900))
+        override fun records() = mejores
         override suspend fun imagenesDisponibles() = disponibles
         override suspend fun imagenesRecientes() = recientes
     }
@@ -76,6 +78,7 @@ class InicioViewModelTest {
         fuente.hechas.value = 4
         advanceUntilIdle()
         assertEquals(4, vm.estado.value.completadas)
+        assertEquals(900, vm.estado.value.records[3])
     }
 
     @Test

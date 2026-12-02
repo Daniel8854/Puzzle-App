@@ -28,6 +28,8 @@ data class EstadoInicio(
     val nombre: String = "Jugador",
     val dificultad: Dificultad = Dificultad.FACIL,
     val completadas: Int = 0,
+    /** Mejor puntaje por tamaño de tablero (T-32). */
+    val records: Map<Int, Int> = emptyMap(),
     val preparando: Boolean = false,
     val error: String? = null,
     /** Cuando deja de ser null, la pantalla abre la partida. */
@@ -40,6 +42,9 @@ interface FuenteInicio {
     suspend fun nombre(): String?
 
     fun completadas(): Flow<Int>
+
+    /** Récord personal por tamaño de tablero (3, 4 o 5). */
+    fun records(): Flow<Map<Int, Int>>
 
     /** Imágenes que se pueden jugar ya, sin descargar nada. */
     suspend fun imagenesDisponibles(): List<String>
@@ -66,6 +71,9 @@ class InicioViewModel(
         }
         viewModelScope.launch {
             fuente.completadas().collect { n -> _estado.update { it.copy(completadas = n) } }
+        }
+        viewModelScope.launch {
+            fuente.records().collect { r -> _estado.update { it.copy(records = r) } }
         }
     }
 
@@ -108,6 +116,8 @@ fun fuenteInicio(context: Context): FuenteInicio {
         }
 
         override fun completadas() = progreso.completadasFlujo()
+
+        override fun records() = progreso.recordsFlujo()
 
         override suspend fun imagenesDisponibles() = catalogo.todas().filter { it.disponibleSinConexion }.map { it.id }
 
