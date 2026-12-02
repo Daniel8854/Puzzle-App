@@ -13,9 +13,15 @@ import kotlinx.coroutines.flow.Flow
 class RepositorioProgreso(context: Context) {
     private val bd = BaseDatosPuzzle.obtener(context.applicationContext)
 
-    suspend fun registrar(modo: String, dificultad: Int, resultado: ResultadoPartida, ahoraMs: Long = System.currentTimeMillis()) {
+    suspend fun registrar(
+        modo: String,
+        dificultad: Int,
+        resultado: ResultadoPartida,
+        imagenId: String = "",
+        ahoraMs: Long = System.currentTimeMillis()
+    ) {
         val cuenta = SesionLocal.cuentaId.value
-        bd.resultados().insertar(resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs))
+        bd.resultados().insertar(resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs, imagenId))
         bd.partidas().borrar(cuenta)
     }
 
@@ -27,15 +33,29 @@ class RepositorioProgreso(context: Context) {
 
     suspend fun completadas(): Int = bd.resultados().completadas(SesionLocal.cuentaId.value)
 
+    fun completadasFlujo(): Flow<Int> = bd.resultados().completadasFlujo(SesionLocal.cuentaId.value)
+
+    /** Últimas imágenes jugadas por la cuenta, de la más reciente a la más antigua. */
+    suspend fun imagenesRecientes(limite: Int): List<String> =
+        bd.resultados().imagenesRecientes(SesionLocal.cuentaId.value, limite)
+
     fun puedeSubirALaNube(): Boolean = !SesionLocal.esInvitado
 }
 
-fun resultadoLocal(cuentaId: String, modo: String, dificultad: Int, r: ResultadoPartida, ahoraMs: Long) = ResultadoLocal(
+fun resultadoLocal(
+    cuentaId: String,
+    modo: String,
+    dificultad: Int,
+    r: ResultadoPartida,
+    ahoraMs: Long,
+    imagenId: String = ""
+) = ResultadoLocal(
     cuentaId = cuentaId,
     modo = modo,
     dificultad = dificultad,
     completada = r.fin == FinPartida.COMPLETADA,
     movimientos = r.movimientos,
     tiempoMs = r.tiempoMs,
-    fechaMs = ahoraMs
+    fechaMs = ahoraMs,
+    imagenId = imagenId
 )

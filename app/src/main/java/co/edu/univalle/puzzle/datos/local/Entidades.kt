@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.datos.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,7 +16,9 @@ data class ResultadoLocal(
     val completada: Boolean,
     val movimientos: Int,
     val tiempoMs: Long,
-    val fechaMs: Long
+    val fechaMs: Long,
+    /** Imagen jugada, para no repetirla en las siguientes partidas (T-30). */
+    @ColumnInfo(defaultValue = "") val imagenId: String = ""
 )
 
 @Entity(tableName = "partida_en_curso")

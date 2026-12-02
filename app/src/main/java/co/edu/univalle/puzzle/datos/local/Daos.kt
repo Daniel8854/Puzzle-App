@@ -19,6 +19,13 @@ interface ResultadoDao {
     @Query("SELECT COUNT(*) FROM resultados WHERE cuentaId = :cuentaId AND completada = 1")
     suspend fun completadas(cuentaId: String): Int
 
+    @Query("SELECT COUNT(*) FROM resultados WHERE cuentaId = :cuentaId AND completada = 1")
+    fun completadasFlujo(cuentaId: String): Flow<Int>
+
+    /** Imágenes jugadas, de la más reciente a la más antigua (T-30). */
+    @Query("SELECT imagenId FROM resultados WHERE cuentaId = :cuentaId AND imagenId != '' ORDER BY fechaMs DESC LIMIT :limite")
+    suspend fun imagenesRecientes(cuentaId: String, limite: Int): List<String>
+
     @Query("DELETE FROM resultados WHERE cuentaId = :cuentaId")
     suspend fun borrarDeCuenta(cuentaId: String)
 }

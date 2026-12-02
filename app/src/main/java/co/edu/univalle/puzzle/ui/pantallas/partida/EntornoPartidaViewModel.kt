@@ -30,7 +30,7 @@ data class EstadoEntornoPartida(
  * (T-17). El tablero y el reloj los lleva [co.edu.univalle.puzzle.ui.juego.PartidaViewModel].
  */
 class EntornoPartidaViewModel(
-    imagenId: String,
+    private val imagenId: String,
     private val modo: String,
     private val dificultad: Int,
     private val catalogo: CatalogoJuego,
@@ -52,7 +52,7 @@ class EntornoPartidaViewModel(
     /** La llama el tablero al terminar (una sola vez): muestra el resumen y guarda el resultado. */
     fun terminar(resultado: ResultadoPartida) {
         _estado.update { it.copy(final = resultado) }
-        viewModelScope.launch { runCatching { registro.registrar(modo, dificultad, resultado) } }
+        viewModelScope.launch { runCatching { registro.registrar(modo, dificultad, imagenId, resultado) } }
     }
 
     companion object {

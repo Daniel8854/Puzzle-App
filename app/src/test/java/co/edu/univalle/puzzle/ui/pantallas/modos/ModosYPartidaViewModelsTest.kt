@@ -113,7 +113,7 @@ class ModosYPartidaViewModelsTest {
     @Test
     fun `la partida muestra el titulo de la imagen y guarda el resultado al terminar`() = runTest(despachador) {
         val guardados = mutableListOf<Triple<String, Int, ResultadoPartida>>()
-        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo)) { m, d, r -> guardados += Triple(m, d, r) }
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo)) { m, d, _, r -> guardados += Triple(m, d, r) }
         advanceUntilIdle()
         assertEquals("Imagen gato", vm.estado.value.titulo)
 

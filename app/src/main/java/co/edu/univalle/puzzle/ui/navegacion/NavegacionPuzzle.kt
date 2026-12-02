@@ -123,7 +123,10 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     }
                 }
             }
-            PantallaInicio(alNavegar = { ruta -> nav.navigate(ruta) })
+            PantallaInicio(
+                alNavegar = { ruta -> nav.navigate(ruta) },
+                alJugar = { modo, dificultad, imagenId -> nav.navigate(Rutas.partida(modo, dificultad, imagenId)) }
+            )
         }
         composable(Rutas.MODOS) {
             PantallaModos(
