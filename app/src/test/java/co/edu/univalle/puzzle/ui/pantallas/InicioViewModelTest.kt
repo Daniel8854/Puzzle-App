@@ -37,6 +37,8 @@ class InicioViewModelTest {
         val hechas = MutableStateFlow(3)
         override suspend fun nombre() = nombreJugador
         override fun completadas() = hechas
+        val dias = MutableStateFlow(0)
+        override fun racha() = dias
         val mejores = MutableStateFlow(mapOf(3 to 900))
         override fun records() = mejores
         val guardada = MutableStateFlow<PartidaEnCurso?>(null)
@@ -44,6 +46,21 @@ class InicioViewModelTest {
         override suspend fun imagenesDisponibles() = disponibles
         override suspend fun imagenesRecientes() = recientes
     }
+
+    // ---------- Racha (T-33, RF-22) ----------
+
+    @Test
+    fun `Inicio muestra la racha y se actualiza al completar partidas`() = runTest(despachador) {
+        val fuente = FuenteFalsa(listOf("a"))
+        val vm = InicioViewModel(fuente)
+        advanceUntilIdle()
+        assertEquals(0, vm.estado.value.racha)
+        fuente.dias.value = 3
+        advanceUntilIdle()
+        assertEquals(3, vm.estado.value.racha)
+    }
+
+    // ---------- Imagen automática (RF-52) ----------
 
     @Test
     fun `no repite ninguna de las ultimas imagenes jugadas`() {
