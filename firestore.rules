@@ -225,6 +225,29 @@ service cloud.firestore {
       }
       allow update: if conSesion() && request.auth.uid in jugadores() && finaliza();
 
+      // Avance en vivo (T-39, RF-27): cada jugador publica el suyo mientras el duelo está en curso y
+      // solo los dos jugadores lo leen. «latido» es la hora del servidor de la última señal.
+      match /vivo/{jugador} {
+        function elDuelo() { return get(docEn('duelos/' + duelo)).data; }
+        function avanceValido(a, d) {
+          return a.keys().hasOnly(['piezas', 'total', 'movimientos', 'tiempoMs', 'pistas', 'latido'])
+            && a.keys().hasAll(['piezas', 'total', 'movimientos', 'tiempoMs', 'pistas', 'latido'])
+            && a.total == d.dificultad * d.dificultad - 1
+            && a.piezas is int && a.piezas >= 0 && a.piezas <= a.total
+            && a.movimientos is int && a.movimientos >= 0
+            && a.tiempoMs is int && a.tiempoMs >= 0 && a.tiempoMs <= limiteContrarreloj(d.dificultad)
+            && a.pistas is int && a.pistas >= 0 && a.pistas <= 2
+            && a.latido == request.time;
+        }
+        allow read: if conSesion()
+          && (elDuelo().retador == request.auth.uid || elDuelo().retado == request.auth.uid);
+        allow create, update: if conSesion() && jugador == request.auth.uid
+          && (elDuelo().retador == jugador || elDuelo().retado == jugador)
+          && elDuelo().estado == 'en_curso'
+          && avanceValido(request.resource.data, elDuelo());
+        allow delete: if false;
+      }
+
       // Resultado de cada jugador: se valida como una partida (T-79) con la dificultad del duelo.
       match /resultados/{jugador} {
         function elDuelo() { return get(docEn('duelos/' + duelo)).data; }

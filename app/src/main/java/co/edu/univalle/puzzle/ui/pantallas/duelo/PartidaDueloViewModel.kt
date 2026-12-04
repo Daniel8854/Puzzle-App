@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.univalle.puzzle.datos.duelo.CierreDuelo
 import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
@@ -26,7 +28,9 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,6 +55,11 @@ data class EstadoPartidaDuelo(
     val misPuntos: Int = 0,
     /** Tiempo que le queda al rival, para la pantalla 27. */
     val restanteRivalMs: Long = 0,
+    /** Avance en vivo del rival (T-39, RF-27) y cuándo llegó, para «hace 1 s». */
+    val avanceRival: AvanceDuelo? = null,
+    val rivalVistoEnMs: Long = 0,
+    /** Hora del teléfono en el último pulso: con ella se calcula «hace X s». */
+    val ahoraMs: Long = 0,
     val error: String? = null
 )
 
@@ -72,8 +81,16 @@ class PartidaDueloViewModel(
     private val yo: String? = fuente.miUid()
     private var empezoEnMs = 0L
     private var cerrando = false
+    /** Último avance propio sin enviar: se envía uno cada [ActividadRival.ENVIO_MIN_MS] como mucho. */
+    private val pendiente = MutableStateFlow<AvanceDuelo?>(null)
 
     init {
+        viewModelScope.launch {
+            pendiente.filterNotNull().collect { a ->
+                runCatching { fuente.publicarAvance(id, a) }
+                delay(ActividadRival.ENVIO_MIN_MS)
+            }
+        }
         viewModelScope.launch {
             fuente.duelo(id).collect { d ->
                 if (d == null) return@collect
@@ -98,10 +115,24 @@ class PartidaDueloViewModel(
                 fase = if (it.fase == FaseDuelo.CARGANDO) FaseDuelo.JUGANDO else it.fase
             )
         }
-        val rival = runCatching { fuente.jugador(if (d.retador == yo) d.retado else d.retador) }.getOrNull()
+        val rivalUid = if (d.retador == yo) d.retado else d.retador
+        pendiente.value = AvanceDuelo.inicial(d.dificultad)
+        viewModelScope.launch {
+            fuente.avance(id, rivalUid).collect { a ->
+                if (a != null) _estado.update { it.copy(avanceRival = a, rivalVistoEnMs = reloj()) }
+            }
+        }
+        val rival = runCatching { fuente.jugador(rivalUid) }.getOrNull()
         _estado.update { it.copy(rival = rival) }
         val img = runCatching { catalogo.buscarLocal(d.imagenId)?.let { catalogo.cargar(it) } }.getOrNull()
         _estado.update { it.copy(imagen = img) }
+    }
+
+    /** El tablero cambió (T-39): el avance se publica para que el rival lo vea en vivo (RF-27). */
+    fun avanzar(piezas: Int, total: Int, movimientos: Int, pistas: Int) {
+        if (_estado.value.duelo == null) return
+        val jugado = (reloj() - empezoEnMs).coerceIn(0, _estado.value.limiteMs)
+        pendiente.value = AvanceDuelo(piezas, total, movimientos, jugado, pistas)
     }
 
     /** La llama el tablero al completar o al agotarse el tiempo: sube el resultado (T-80). */
@@ -140,7 +171,7 @@ class PartidaDueloViewModel(
         val e = _estado.value
         val d = e.duelo ?: return
         val restante = (empezoEnMs + e.limiteMs - reloj()).coerceAtLeast(0)
-        _estado.update { it.copy(restanteRivalMs = restante) }
+        _estado.update { it.copy(restanteRivalMs = restante, ahoraMs = reloj()) }
         if (e.fase != FaseDuelo.ESPERANDO_RIVAL || cerrando) return
         if (!ReglasDuelo.tiempoAgotado(d, reloj(), e.limiteMs)) return
         cerrando = true

@@ -2,6 +2,8 @@ package co.edu.univalle.puzzle.ui.pantallas.duelo
 
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
+import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
@@ -65,6 +67,55 @@ class PartidaDueloViewModelTest {
         assertEquals(TableroInicial.generar(4, 77).tablero, e.mezclado?.tablero)
         assertEquals(360_000, e.limiteMs)
         assertEquals("Luis", e.rival?.nombre)
+    }
+
+    // ---------- T-39: avance del rival en vivo (RF-27) ----------
+
+    @Test
+    fun `se ve el avance del rival con sus puntos estimados`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        assertNull(vm.estado.value.avanceRival)
+        ahora = 58_000
+        fuente.avances.value = mapOf("luis" to AvanceDuelo(9, 15, 41, 58_000, 0))
+        advanceUntilIdle()
+        val rival = vm.estado.value.avanceRival!!
+        assertEquals(9, rival.piezas)
+        assertEquals(58_000, vm.estado.value.rivalVistoEnMs)
+        // 4×4: 2000 − 58 s − 1,5 × 41 mov = 1880,5 → 1880.
+        assertEquals(1880, rival.puntosEstimados(4))
+        assertEquals("Luis tiene 9 de 15 piezas en su lugar", ActividadRival.texto("Luis", rival))
+        ahora = 59_000
+        pulsos.emit(Unit)
+        advanceUntilIdle()
+        assertEquals("hace 1 s", ActividadRival.hace(vm.estado.value.ahoraMs - vm.estado.value.rivalVistoEnMs))
+    }
+
+    @Test
+    fun `al empezar publica 0 piezas y luego solo el ultimo avance sin pasarse de envios`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        assertEquals(listOf(AvanceDuelo.inicial(4)), fuente.publicados)
+        // Tres movimientos seguidos: se envía solo el último.
+        ahora = 1_000; vm.avanzar(1, 15, 1, 0)
+        ahora = 1_100; vm.avanzar(2, 15, 2, 0)
+        ahora = 1_200; vm.avanzar(3, 15, 3, 0)
+        advanceUntilIdle()
+        assertEquals(2, fuente.publicados.size)
+        assertEquals(AvanceDuelo(3, 15, 3, 1_200, 0), fuente.publicados.last())
+    }
+
+    @Test
+    fun `el tiempo publicado no pasa del limite de la dificultad`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        ahora = 999_000
+        vm.avanzar(5, 15, 30, 1)
+        advanceUntilIdle()
+        assertEquals(360_000, fuente.publicados.last().tiempoMs)
     }
 
     @Test

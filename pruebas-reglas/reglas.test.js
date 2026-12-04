@@ -436,6 +436,39 @@ test('no se abandona después de completar ni se sube resultado a un duelo cerra
   await assertFails(subirResultado(alicia(), 'alicia', resultado(72000)));
 });
 
+// ---------- Duelo en vivo (T-39) ----------
+
+/** Avance de un 4×4 (15 piezas). */
+const avance = (cambios = {}) => ({ piezas: 3, total: 15, movimientos: 10, tiempoMs: 20000, pistas: 0, latido: serverTimestamp(), ...cambios });
+const publicar = (db, uid, a) => setDoc(doc(db, `duelos/d1/vivo/${uid}`), a);
+
+test('cada jugador publica su avance en vivo y solo lo ven los dos (RF-27)', async () => {
+  await dueloEnCurso();
+  await assertSucceeds(publicar(alicia(), 'alicia', avance()));
+  await assertSucceeds(publicar(alicia(), 'alicia', avance({ piezas: 9, movimientos: 41 })));
+  await assertSucceeds(getDoc(doc(bob(), 'duelos/d1/vivo/alicia')));
+  await assertFails(getDoc(doc(carlos(), 'duelos/d1/vivo/alicia')));
+  await assertFails(publicar(alicia(), 'bob', avance()));
+  await assertFails(publicar(carlos(), 'carlos', avance()));
+});
+
+test('el avance tiene que ser posible: piezas, total del tablero, tiempo, pistas y hora del servidor', async () => {
+  await dueloEnCurso();
+  await assertFails(publicar(alicia(), 'alicia', avance({ piezas: 16 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ total: 8 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ tiempoMs: 400000 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ pistas: 3 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ latido: Timestamp.fromMillis(Date.now() - 60000) })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ trofeos: 30 })));
+});
+
+test('no se publica avance si el duelo no está en curso', async () => {
+  await dueloAntiguo('sala', 1000);
+  await assertFails(publicar(alicia(), 'alicia', avance()));
+  await dueloAntiguo('finalizado', 1000);
+  await assertFails(publicar(alicia(), 'alicia', avance()));
+});
+
 // ---------- Puntos y trofeos por temporada (T-83) ----------
 
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });

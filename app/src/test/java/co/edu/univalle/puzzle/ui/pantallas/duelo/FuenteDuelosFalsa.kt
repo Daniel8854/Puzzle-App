@@ -2,6 +2,7 @@ package co.edu.univalle.puzzle.ui.pantallas.duelo
 
 import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
@@ -33,6 +34,12 @@ class FuenteDuelosFalsa(
         duelosFlujo.value = duelosFlujo.value + Duelo(id, "ana", retado, EstadoDuelo.ESPERANDO, dificultad, "img", 7, 0)
         return id
     }
+
+    /** Avance en vivo de cada jugador (T-39) y lo que publicó «ana». */
+    val avances = MutableStateFlow<Map<String, AvanceDuelo>>(emptyMap())
+    val publicados = mutableListOf<AvanceDuelo>()
+    override fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = avances.map { it[uid] }
+    override suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) { publicados += avance }
 
     override suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo?) {
         if (falla) error("sin red")
