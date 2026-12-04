@@ -4,6 +4,10 @@ import android.net.Uri
 
 /** Rutas de navegación de la app: una por cada pantalla del Sprint 1. */
 object Rutas {
+    // Primer uso (T-21): splash y bienvenida
+    const val SPLASH = "splash"
+    const val BIENVENIDA = "bienvenida"
+
     // Acceso
     const val LOGIN = "login"
     const val REGISTRO = "registro"
