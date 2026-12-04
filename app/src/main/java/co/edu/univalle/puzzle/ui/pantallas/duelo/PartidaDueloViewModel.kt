@@ -12,6 +12,9 @@ import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
+import co.edu.univalle.puzzle.dominio.duelo.Conexion
+import co.edu.univalle.puzzle.dominio.duelo.EstadoSenal
+import co.edu.univalle.puzzle.dominio.duelo.SenalDeVida
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
@@ -60,6 +63,9 @@ data class EstadoPartidaDuelo(
     val rivalVistoEnMs: Long = 0,
     /** Hora del teléfono en el último pulso: con ella se calcula «hace X s». */
     val ahoraMs: Long = 0,
+    /** Señal de vida (T-40, RNF-12): la del rival y la propia, que confirma el servidor. */
+    val senalRival: EstadoSenal = EstadoSenal(Conexion.CONECTADO),
+    val senalPropia: EstadoSenal = EstadoSenal(Conexion.CONECTADO),
     val error: String? = null
 )
 
@@ -83,10 +89,19 @@ class PartidaDueloViewModel(
     private var cerrando = false
     /** Último avance propio sin enviar: se envía uno cada [ActividadRival.ENVIO_MIN_MS] como mucho. */
     private val pendiente = MutableStateFlow<AvanceDuelo?>(null)
+    /** Señal de vida (T-40): último avance enviado y cuándo, para repetirlo cada 2 s. */
+    private var ultimoAvance: AvanceDuelo? = null
+    private var ultimoEnvioMs = 0L
+    private var latiendo = false
+    private var enPrimerPlano = true
+    /** Última vez que el servidor confirmó mi señal: si pasan 5 s estoy sin conexión (08c). */
+    private var yoVistoEnMs = 0L
 
     init {
         viewModelScope.launch {
             pendiente.filterNotNull().collect { a ->
+                ultimoAvance = a
+                ultimoEnvioMs = reloj()
                 runCatching { fuente.publicarAvance(id, a) }
                 delay(ActividadRival.ENVIO_MIN_MS)
             }
@@ -116,7 +131,13 @@ class PartidaDueloViewModel(
             )
         }
         val rivalUid = if (d.retador == yo) d.retado else d.retador
+        // Los dos empiezan conectados: el reloj de la señal corre desde aquí.
+        yoVistoEnMs = reloj()
+        _estado.update { it.copy(rivalVistoEnMs = reloj()) }
         pendiente.value = AvanceDuelo.inicial(d.dificultad)
+        yo?.let { uid ->
+            viewModelScope.launch { fuente.avance(id, uid).collect { if (it != null) yoVistoEnMs = reloj() } }
+        }
         viewModelScope.launch {
             fuente.avance(id, rivalUid).collect { a ->
                 if (a != null) _estado.update { it.copy(avanceRival = a, rivalVistoEnMs = reloj()) }
@@ -171,7 +192,15 @@ class PartidaDueloViewModel(
         val e = _estado.value
         val d = e.duelo ?: return
         val restante = (empezoEnMs + e.limiteMs - reloj()).coerceAtLeast(0)
-        _estado.update { it.copy(restanteRivalMs = restante, ahoraMs = reloj()) }
+        _estado.update {
+            it.copy(
+                restanteRivalMs = restante,
+                ahoraMs = reloj(),
+                senalRival = SenalDeVida.estado(it.rivalVistoEnMs, reloj()),
+                senalPropia = SenalDeVida.estado(yoVistoEnMs, reloj())
+            )
+        }
+        latir()
         if (e.fase != FaseDuelo.ESPERANDO_RIVAL || cerrando) return
         if (!ReglasDuelo.tiempoAgotado(d, reloj(), e.limiteMs)) return
         cerrando = true
@@ -179,6 +208,28 @@ class PartidaDueloViewModel(
             runCatching { cierre.cerrarPorTiempo(d) }
             cerrando = false
         }
+    }
+
+    /** Repite la señal de vida cada 2 s mientras la app está en primer plano (RNF-12). */
+    private fun latir() {
+        val a = ultimoAvance ?: return
+        if (!enPrimerPlano || latiendo || _estado.value.fase == FaseDuelo.TERMINADO) return
+        if (!SenalDeVida.tocaLatido(ultimoEnvioMs, reloj())) return
+        latiendo = true
+        ultimoEnvioMs = reloj()
+        viewModelScope.launch {
+            runCatching { fuente.publicarAvance(id, a) }
+            latiendo = false
+        }
+    }
+
+    /**
+     * La app pasó a segundo plano o volvió (T-40). En segundo plano no se envía la señal, así que
+     * cuenta igual que perder la conexión (SRS 3.2.4).
+     */
+    fun enPrimerPlano(visible: Boolean) {
+        enPrimerPlano = visible
+        if (visible) latir()
     }
 
     /** Trofeos ganados en este duelo (SRS 3.2.4). */

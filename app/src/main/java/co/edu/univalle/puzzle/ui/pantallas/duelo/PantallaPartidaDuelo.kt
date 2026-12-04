@@ -19,8 +19,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
+import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +70,10 @@ fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
     )
     val e by vm.estado.collectAsStateWithLifecycle()
     var confirmarAbandono by remember { mutableStateOf(false) }
+    // T-40: en segundo plano no se envía la señal de vida (cuenta como perder la conexión).
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val estadoCiclo by ciclo.currentStateFlow.collectAsState()
+    LaunchedEffect(estadoCiclo) { vm.enPrimerPlano(estadoCiclo.isAtLeast(Lifecycle.State.STARTED)) }
     val nombreRival = e.rival?.nombre?.substringBefore(' ')?.ifBlank { null } ?: "Tu rival"
 
     BackHandler {
@@ -134,6 +142,8 @@ private fun Tablero(
             rival = e.avanceRival ?: AvanceDuelo.inicial(dificultad),
             jugadorRival = e.rival,
             nombreRival = nombreRival,
+            conexionPropia = e.senalPropia.conexion,
+            conexionRival = e.senalRival.conexion,
             alCerrar = alAbandonar
         )
         TarjetaDuelo {
@@ -190,6 +200,8 @@ private fun MarcadorVs(
     rival: AvanceDuelo,
     jugadorRival: JugadorEncontrado?,
     nombreRival: String,
+    conexionPropia: Conexion,
+    conexionRival: Conexion,
     alCerrar: () -> Unit
 ) {
     Column(
@@ -209,18 +221,25 @@ private fun MarcadorVs(
             Box(Modifier.size(48.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            JugadorEnVivo(null, "Tú", mio, null, Modifier.weight(1f))
+            JugadorEnVivo(null, "Tú", mio, null, conexionPropia, Modifier.weight(1f))
             Box(Modifier.size(36.dp).clip(CircleShape).background(NaranjaDuelo), contentAlignment = Alignment.Center) {
                 Text("VS", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
             }
-            JugadorEnVivo(jugadorRival, nombreRival, rival, rival.puntosEstimados(dificultad), Modifier.weight(1f))
+            JugadorEnVivo(jugadorRival, nombreRival, rival, rival.puntosEstimados(dificultad), conexionRival, Modifier.weight(1f))
         }
     }
 }
 
 /** Un jugador del marcador: avatar, piezas, barra y, para el rival, los puntos estimados (RF-27). */
 @Composable
-private fun JugadorEnVivo(jugador: JugadorEncontrado?, nombre: String, avance: AvanceDuelo, estimados: Int?, modifier: Modifier) {
+private fun JugadorEnVivo(
+    jugador: JugadorEncontrado?,
+    nombre: String,
+    avance: AvanceDuelo,
+    estimados: Int?,
+    conexion: Conexion,
+    modifier: Modifier
+) {
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -238,8 +257,15 @@ private fun JugadorEnVivo(jugador: JugadorEncontrado?, nombre: String, avance: A
         )
         if (estimados != null) {
             Text("≈ ${formatoPuntos(estimados)} pts", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
-        } else {
-            Text("En vivo", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+        }
+        // T-40: «Conectado» o «Sin conexión» según la señal de vida.
+        val conectado = conexion == Conexion.CONECTADO
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (conectado) VerdeDuelo else RojoDuelo))
+            Text(
+                if (conectado) "Conectado" else "Sin conexión",
+                color = if (conectado) VerdeDuelo else RojoDuelo, style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }

@@ -11,6 +11,7 @@ import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -115,9 +116,11 @@ class RepositorioDuelos(
     }
 
     override fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = callbackFlow {
+        // Solo lo que ya confirmó el servidor: así la señal propia también sirve para saber si
+        // este teléfono sigue conectado (T-40).
         val registro = coleccion.document(dueloId).collection(Colecciones.VIVO).document(uid)
-            .addSnapshotListener { d, _ ->
-                if (d == null || !d.exists()) return@addSnapshotListener
+            .addSnapshotListener(MetadataChanges.INCLUDE) { d, _ ->
+                if (d == null || !d.exists() || d.metadata.hasPendingWrites() || d.metadata.isFromCache) return@addSnapshotListener
                 trySend(
                     AvanceDuelo(
                         piezas = (d.getLong("piezas") ?: 0).toInt(),

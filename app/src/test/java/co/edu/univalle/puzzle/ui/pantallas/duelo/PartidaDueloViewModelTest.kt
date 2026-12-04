@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
+import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
@@ -116,6 +117,85 @@ class PartidaDueloViewModelTest {
         vm.avanzar(5, 15, 30, 1)
         advanceUntilIdle()
         assertEquals(360_000, fuente.publicados.last().tiempoMs)
+    }
+
+    // ---------- T-40: señal de vida y desconexión (RNF-12) ----------
+
+    /** Avanza el reloj de a 1 s con un pulso cada segundo, como la pantalla. */
+    private suspend fun kotlinx.coroutines.test.TestScope.segundos(n: Int) {
+        repeat(n) {
+            ahora += 1_000
+            pulsos.emit(Unit)
+            advanceUntilIdle()
+        }
+    }
+
+    @Test
+    fun `envia la senal de vida cada 2 s aunque no se mueva`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        assertEquals(1, fuente.publicados.size)
+        segundos(6)
+        assertEquals(4, fuente.publicados.size)
+        assertEquals(Conexion.CONECTADO, vm.estado.value.senalPropia.conexion)
+    }
+
+    @Test
+    fun `el rival sin senal 5 s pasa a sin conexion con la cuenta de 15 s y vuelve si regresa`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.avances.value = mapOf("luis" to AvanceDuelo(2, 15, 5, 0, 0))
+        advanceUntilIdle()
+        segundos(4)
+        assertEquals(Conexion.CONECTADO, vm.estado.value.senalRival.conexion)
+        segundos(1)
+        assertEquals(Conexion.SIN_SENAL, vm.estado.value.senalRival.conexion)
+        assertEquals(15, vm.estado.value.senalRival.restanteS)
+        segundos(5)
+        assertEquals(10, vm.estado.value.senalRival.restanteS)
+        // Vuelve antes de los 15 s: el aviso desaparece.
+        fuente.avances.value = mapOf("luis" to AvanceDuelo(3, 15, 6, 10_000, 0))
+        advanceUntilIdle()
+        segundos(1)
+        assertEquals(Conexion.CONECTADO, vm.estado.value.senalRival.conexion)
+    }
+
+    @Test
+    fun `si el rival no vuelve en 15 s su ventana vence`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        segundos(20)
+        assertEquals(Conexion.VENCIDA, vm.estado.value.senalRival.conexion)
+    }
+
+    @Test
+    fun `sin red mi senal no llega al servidor y se marca sin conexion`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.sinRed = true
+        segundos(5)
+        assertEquals(Conexion.SIN_SENAL, vm.estado.value.senalPropia.conexion)
+        // Al volver la red, la siguiente señal confirma la conexión.
+        fuente.sinRed = false
+        segundos(2)
+        assertEquals(Conexion.CONECTADO, vm.estado.value.senalPropia.conexion)
+    }
+
+    @Test
+    fun `en segundo plano no se envia la senal`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.enPrimerPlano(false)
+        segundos(6)
+        assertEquals(1, fuente.publicados.size)
+        vm.enPrimerPlano(true)
+        advanceUntilIdle()
+        assertEquals(2, fuente.publicados.size)
     }
 
     @Test
