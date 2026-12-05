@@ -2,15 +2,23 @@ package co.edu.univalle.puzzle.motor
 
 import kotlin.random.Random
 
+/**
+ * Tablero mezclado y el camino que lo produjo: [camino] tiene, en orden, la posición de la pieza
+ * que se movió en cada paso partiendo del tablero resuelto. Deshacer ese camino lo resuelve, por
+ * eso las pistas (T-27) lo usan como solución conocida.
+ */
+data class Mezclado(val tablero: Tablero, val camino: List<Int>)
+
 // Parte del tablero resuelto y aplica movimientos válidos, así siempre tiene solución.
 // La misma semilla da siempre la misma mezcla (los duelos lo necesitan).
 object Mezcla {
     const val MOVIMIENTOS_MINIMOS = 50
 
-    fun mezclar(tamano: Int, semilla: Long, movimientos: Int = MOVIMIENTOS_MINIMOS * tamano): Tablero {
+    fun mezclarConCamino(tamano: Int, semilla: Long, movimientos: Int = MOVIMIENTOS_MINIMOS * tamano): Mezclado {
         require(movimientos >= MOVIMIENTOS_MINIMOS) { "Se necesitan al menos $MOVIMIENTOS_MINIMOS movimientos" }
         val aleatorio = Random(semilla)
         var tablero = Tablero.resuelto(tamano)
+        val camino = ArrayList<Int>(movimientos + 1)
         var anteriorVacia = -1
         repeat(movimientos) {
             // No se deshace el movimiento anterior, para que la mezcla avance.
@@ -18,13 +26,22 @@ object Mezcla {
             val elegida = opciones[aleatorio.nextInt(opciones.size)]
             anteriorVacia = tablero.posicionVacia
             tablero = tablero.mover(elegida)!!
+            camino += elegida
         }
         // Nunca se entrega un tablero ya resuelto.
-        if (tablero.estaResuelto()) tablero = tablero.mover(tablero.posicionesMovibles().first())!!
-        return tablero
+        if (tablero.estaResuelto()) {
+            val elegida = tablero.posicionesMovibles().first()
+            tablero = tablero.mover(elegida)!!
+            camino += elegida
+        }
+        return Mezclado(tablero, camino)
     }
 
-    fun mezclar(dificultad: Dificultad, semilla: Long): Tablero = mezclar(dificultad.tamano, semilla)
+    fun mezclar(tamano: Int, semilla: Long, movimientos: Int = MOVIMIENTOS_MINIMOS * tamano): Tablero =
+        mezclarConCamino(tamano, semilla, movimientos).tablero
+
+    /** Tablero inicial de una partida: mezclado y validado (T-23). */
+    fun mezclar(dificultad: Dificultad, semilla: Long): Tablero = TableroInicial.generar(dificultad.tamano, semilla).tablero
 
     // Paridad de inversiones.
     fun tieneSolucion(tablero: Tablero): Boolean {

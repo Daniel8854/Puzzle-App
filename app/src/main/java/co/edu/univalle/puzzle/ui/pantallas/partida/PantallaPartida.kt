@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,12 +35,21 @@ import kotlin.random.Random
 /**
  * Pantalla 05 · Partida (T-73, versión básica): tablero con la imagen elegida, reloj,
  * movimientos y progreso. Al terminar guarda el resultado en el teléfono (T-17).
+ * Al completarla muestra la pantalla 06 · Resultado con puntos y récord (T-32).
  * Pistas, reiniciar y abandonar llegan en el Sprint 2.
  * Dos ViewModels: [PartidaViewModel] lleva el tablero y el reloj, y [EntornoPartidaViewModel]
  * carga la imagen y guarda el resultado.
  */
 @Composable
-fun PantallaPartida(modo: String, dificultad: Int, imagenId: String, alVolver: () -> Unit) {
+fun PantallaPartida(
+    modo: String,
+    dificultad: Int,
+    imagenId: String,
+    alVolver: () -> Unit,
+    alSiguiente: (modo: String, dificultad: Int, imagenId: String) -> Unit = { _, _, _ -> },
+    alRetar: () -> Unit = {},
+    alInicio: () -> Unit = alVolver
+) {
     val context = LocalContext.current
     val modoJuego = ModoJuego.desde(modo)
     val nivel = dificultadDe(dificultad)
@@ -57,6 +67,26 @@ fun PantallaPartida(modo: String, dificultad: Int, imagenId: String, alVolver: (
     )
     val estado by vm.estado.collectAsStateWithLifecycle()
     val entornoActual by entorno.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(entornoActual.siguiente) {
+        entornoActual.siguiente?.let {
+            entorno.navegacionHecha()
+            alSiguiente(it.modo, it.dificultad, it.imagenId)
+        }
+    }
+
+    val final = entornoActual.final
+    if (final != null && final.resultado.fin == FinPartida.COMPLETADA) {
+        PantallaResultado(
+            resumen = final,
+            titulo = entornoActual.titulo,
+            detalle = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano}",
+            imagen = entornoActual.imagen,
+            alSiguiente = entorno::siguiente,
+            alRetar = alRetar,
+            alInicio = alInicio
+        )
+        return
+    }
 
     Scaffold(topBar = { BarraSuperior(entornoActual.titulo, alVolver) }) { relleno ->
         Column(
@@ -82,7 +112,7 @@ fun PantallaPartida(modo: String, dificultad: Int, imagenId: String, alVolver: (
         }
     }
 
-    entornoActual.final?.let { r ->
+    final?.resultado?.let { r ->
         AlertDialog(
             onDismissRequest = {},
             title = { Text(if (r.fin == FinPartida.COMPLETADA) "¡Puzzle completado!" else "Se acabó el tiempo") },

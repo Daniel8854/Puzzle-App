@@ -123,7 +123,10 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     }
                 }
             }
-            PantallaInicio(alNavegar = { ruta -> nav.navigate(ruta) })
+            PantallaInicio(
+                alNavegar = { ruta -> nav.navigate(ruta) },
+                alJugar = { modo, dificultad, imagenId -> nav.navigate(Rutas.partida(modo, dificultad, imagenId)) }
+            )
         }
         composable(Rutas.MODOS) {
             PantallaModos(
@@ -148,7 +151,13 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 modo = args?.getString("modo").orEmpty(),
                 dificultad = args?.getInt("dificultad") ?: 3,
                 imagenId = Uri.decode(args?.getString("imagenId").orEmpty()),
-                alVolver = volver
+                alVolver = volver,
+                // «Siguiente puzzle» reemplaza esta partida por la nueva (T-32).
+                alSiguiente = { modo, dificultad, imagenId ->
+                    nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
+                },
+                alRetar = { nav.navigate(Rutas.DUELO) { popUpTo(Rutas.INICIO) } },
+                alInicio = { nav.popBackStack(Rutas.INICIO, inclusive = false) }
             )
         }
 

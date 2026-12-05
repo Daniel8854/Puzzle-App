@@ -6,17 +6,45 @@ import co.edu.univalle.puzzle.datos.local.PartidaGuardada
 import co.edu.univalle.puzzle.datos.local.ResultadoLocal
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.motor.FinPartida
+import co.edu.univalle.puzzle.motor.Puntaje
 import co.edu.univalle.puzzle.motor.ResultadoPartida
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** Las partidas con foto propia usan como imagen «foto:{id}» (T-48). */
+const val PREFIJO_FOTO = "foto:"
+
+fun esFotoPropia(imagenId: String): Boolean = imagenId.startsWith(PREFIJO_FOTO)
+
+/** Lo que se muestra en la pantalla de resultado (T-32). */
+data class ResumenPartida(
+    val resultado: ResultadoPartida,
+    val puntos: Int,
+    val nuevoRecord: Boolean
+)
 
 // El invitado nunca sube nada a la nube, así que no aparece en ningún ranking.
 class RepositorioProgreso(context: Context) {
     private val bd = BaseDatosPuzzle.obtener(context.applicationContext)
 
-    suspend fun registrar(modo: String, dificultad: Int, resultado: ResultadoPartida, ahoraMs: Long = System.currentTimeMillis()) {
+    /**
+     * Guarda la partida con sus puntos (T-32) y dice si es nuevo récord personal: mismo modo y
+     * dificultad, sin fotos propias (SRS 3.2.3).
+     */
+    suspend fun registrar(
+        modo: String,
+        dificultad: Int,
+        resultado: ResultadoPartida,
+        imagenId: String = "",
+        ahoraMs: Long = System.currentTimeMillis()
+    ): ResumenPartida {
         val cuenta = SesionLocal.cuentaId.value
-        bd.resultados().insertar(resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs))
+        val conFoto = esFotoPropia(imagenId)
+        val anterior = if (conFoto) null else bd.resultados().record(cuenta, modo, dificultad)
+        val fila = resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs, imagenId)
+        bd.resultados().insertar(fila)
         bd.partidas().borrar(cuenta)
+        return ResumenPartida(resultado, fila.puntos, fila.completada && !conFoto && Puntaje.esNuevoRecord(anterior, fila.puntos))
     }
 
     suspend fun guardarEnCurso(partida: PartidaGuardada) = bd.partidas().guardar(partida)
@@ -27,15 +55,36 @@ class RepositorioProgreso(context: Context) {
 
     suspend fun completadas(): Int = bd.resultados().completadas(SesionLocal.cuentaId.value)
 
+    fun completadasFlujo(): Flow<Int> = bd.resultados().completadasFlujo(SesionLocal.cuentaId.value)
+
+    /** Mejor puntaje por tamaño de tablero (3, 4 o 5), para «Tu progreso» en Inicio. */
+    fun recordsFlujo(): Flow<Map<Int, Int>> =
+        bd.resultados().recordsFlujo(SesionLocal.cuentaId.value).map { lista -> lista.associate { it.dificultad to it.puntos } }
+
+    /** Últimas imágenes jugadas por la cuenta, de la más reciente a la más antigua. */
+    suspend fun imagenesRecientes(limite: Int): List<String> =
+        bd.resultados().imagenesRecientes(SesionLocal.cuentaId.value, limite)
+
     fun puedeSubirALaNube(): Boolean = !SesionLocal.esInvitado
 }
 
-fun resultadoLocal(cuentaId: String, modo: String, dificultad: Int, r: ResultadoPartida, ahoraMs: Long) = ResultadoLocal(
+fun resultadoLocal(
+    cuentaId: String,
+    modo: String,
+    dificultad: Int,
+    r: ResultadoPartida,
+    ahoraMs: Long,
+    imagenId: String = ""
+) = ResultadoLocal(
     cuentaId = cuentaId,
     modo = modo,
     dificultad = dificultad,
     completada = r.fin == FinPartida.COMPLETADA,
     movimientos = r.movimientos,
     tiempoMs = r.tiempoMs,
-    fechaMs = ahoraMs
+    fechaMs = ahoraMs,
+    imagenId = imagenId,
+    puntos = Puntaje.de(dificultad, r),
+    pistas = r.pistas,
+    fotoPropia = esFotoPropia(imagenId)
 )

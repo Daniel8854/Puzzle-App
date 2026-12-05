@@ -1,14 +1,17 @@
 package co.edu.univalle.puzzle.datos.local
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
     entities = [ResultadoLocal::class, PartidaGuardada::class, ImagenDescargada::class, FotoPropia::class],
-    version = 1,
-    exportSchema = true
+    version = 3,
+    exportSchema = true,
+    // Cada versión nueva agrega columnas con valor por defecto: Room migra sola sin borrar datos.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)]
 )
 abstract class BaseDatosPuzzle : RoomDatabase() {
     abstract fun resultados(): ResultadoDao
