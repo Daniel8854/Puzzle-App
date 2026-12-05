@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PartidaTest {
-    // Tablero a un movimiento de resolverse: la pieza 8 está en la posición 8.
     private val casiResuelto = Tablero.resuelto(3).mover(7)!!
 
     @Test
@@ -53,7 +52,6 @@ class PartidaTest {
         assertEquals(FinPartida.COMPLETADA, resultado.fin)
         assertEquals(1, resultado.movimientos)
         assertEquals(12_000, resultado.tiempoMs)
-        // Después de terminar, el tablero queda bloqueado y el reloj detenido.
         assertSame(fin, fin.mover(7, 20_000))
         assertEquals(12_000, fin.tiempoMs(99_000))
     }
@@ -80,5 +78,17 @@ class PartidaTest {
         assertEquals(180_000L, Partida.limiteContrarreloj(Dificultad.FACIL))
         assertEquals(360_000L, Partida.limiteContrarreloj(Dificultad.MEDIO))
         assertEquals(720_000L, Partida.limiteContrarreloj(Dificultad.DIFICIL))
+    }
+
+    @Test
+    fun `rendirse termina sin completar, vale 0 puntos y no se puede volver a mover (RF-17)`() {
+        val p = Partida.nueva(Mezcla.mezclar(3, 5L), 0)
+            .rendirse(30_000)
+        val r = p.resultado!!
+        assertEquals(FinPartida.RENDIDA, r.fin)
+        assertEquals(30_000, r.tiempoMs)
+        assertEquals(0, Puntaje.de(3, r))
+        assertSame(p, p.mover(p.tablero.posicionesMovibles().first(), 31_000))
+        assertSame(p, p.rendirse(40_000))
     }
 }

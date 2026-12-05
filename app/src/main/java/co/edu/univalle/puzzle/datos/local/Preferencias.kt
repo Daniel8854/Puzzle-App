@@ -16,11 +16,11 @@ data class Preferencias(
     val numerosEnPiezas: Boolean = false,
     val notifDesafios: Boolean = true,
     val notifSolicitudes: Boolean = true,
-    val notifResultados: Boolean = true
+    val notifResultados: Boolean = true,
+    val tutorialVisto: Boolean = false
 )
 
-// Cada opción se guarda con el id de la cuenta delante: «uid.sonidos».
-enum class Opcion { SONIDOS, VIBRACION, FLECHAS_AYUDA, NUMEROS_EN_PIEZAS, NOTIF_DESAFIOS, NOTIF_SOLICITUDES, NOTIF_RESULTADOS;
+enum class Opcion { SONIDOS, VIBRACION, FLECHAS_AYUDA, NUMEROS_EN_PIEZAS, NOTIF_DESAFIOS, NOTIF_SOLICITUDES, NOTIF_RESULTADOS, TUTORIAL_VISTO;
 
     fun clave(cuentaId: String) = booleanPreferencesKey("$cuentaId.${name.lowercase()}")
 }
@@ -35,7 +35,8 @@ fun leerPreferencias(guardado: Preferences, cuentaId: String): Preferencias {
         numerosEnPiezas = valor(Opcion.NUMEROS_EN_PIEZAS, porDefecto.numerosEnPiezas),
         notifDesafios = valor(Opcion.NOTIF_DESAFIOS, porDefecto.notifDesafios),
         notifSolicitudes = valor(Opcion.NOTIF_SOLICITUDES, porDefecto.notifSolicitudes),
-        notifResultados = valor(Opcion.NOTIF_RESULTADOS, porDefecto.notifResultados)
+        notifResultados = valor(Opcion.NOTIF_RESULTADOS, porDefecto.notifResultados),
+        tutorialVisto = valor(Opcion.TUTORIAL_VISTO, porDefecto.tutorialVisto)
     )
 }
 

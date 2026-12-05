@@ -11,26 +11,19 @@ import co.edu.univalle.puzzle.motor.ResultadoPartida
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Las partidas con foto propia usan como imagen «foto:{id}» (T-48). */
 const val PREFIJO_FOTO = "foto:"
 
 fun esFotoPropia(imagenId: String): Boolean = imagenId.startsWith(PREFIJO_FOTO)
 
-/** Lo que se muestra en la pantalla de resultado (T-32). */
 data class ResumenPartida(
     val resultado: ResultadoPartida,
     val puntos: Int,
     val nuevoRecord: Boolean
 )
 
-// El invitado nunca sube nada a la nube, así que no aparece en ningún ranking.
 class RepositorioProgreso(context: Context) {
     private val bd = BaseDatosPuzzle.obtener(context.applicationContext)
 
-    /**
-     * Guarda la partida con sus puntos (T-32) y dice si es nuevo récord personal: mismo modo y
-     * dificultad, sin fotos propias (SRS 3.2.3).
-     */
     suspend fun registrar(
         modo: String,
         dificultad: Int,
@@ -51,17 +44,19 @@ class RepositorioProgreso(context: Context) {
 
     suspend fun partidaEnCurso(): PartidaGuardada? = bd.partidas().deCuenta(SesionLocal.cuentaId.value)
 
+    fun partidaEnCursoFlujo(): Flow<PartidaGuardada?> = bd.partidas().deCuentaFlujo(SesionLocal.cuentaId.value)
+
+    suspend fun borrarEnCurso() = bd.partidas().borrar(SesionLocal.cuentaId.value)
+
     fun historial(): Flow<List<ResultadoLocal>> = bd.resultados().deCuenta(SesionLocal.cuentaId.value)
 
     suspend fun completadas(): Int = bd.resultados().completadas(SesionLocal.cuentaId.value)
 
     fun completadasFlujo(): Flow<Int> = bd.resultados().completadasFlujo(SesionLocal.cuentaId.value)
 
-    /** Mejor puntaje por tamaño de tablero (3, 4 o 5), para «Tu progreso» en Inicio. */
     fun recordsFlujo(): Flow<Map<Int, Int>> =
         bd.resultados().recordsFlujo(SesionLocal.cuentaId.value).map { lista -> lista.associate { it.dificultad to it.puntos } }
 
-    /** Últimas imágenes jugadas por la cuenta, de la más reciente a la más antigua. */
     suspend fun imagenesRecientes(limite: Int): List<String> =
         bd.resultados().imagenesRecientes(SesionLocal.cuentaId.value, limite)
 

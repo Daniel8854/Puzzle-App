@@ -15,26 +15,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Lo que se le pasa a la pantalla de partida al pulsar «Jugar». */
-data class Jugada(val modo: String, val dificultad: Int, val imagenId: String)
+data class Jugada(val modo: String, val dificultad: Int, val imagenId: String, val continuar: Boolean = false)
 
-/** Estado de la pantalla 04 · Modos de juego. */
 data class EstadoModos(
     val imagenes: List<ImagenCatalogo> = emptyList(),
     val miniaturas: Map<String, ImageBitmap> = emptyMap(),
     val eleccion: Eleccion = Eleccion(),
     val descargando: Boolean = false,
     val error: String? = null,
-    /** false: lista de modos (04). true: elegir imagen del catálogo (04c). */
     val viendoImagenes: Boolean = false,
-    /** Cuando deja de ser null, la pantalla abre la partida. */
     val jugada: Jugada? = null
 )
 
-/**
- * Modos de juego (T-73): pantalla 04 para elegir Clásico o Contrarreloj y 04c para elegir la
- * dificultad y una imagen del catálogo (T-71). Si la imagen está en la nube se descarga antes de jugar.
- */
 class ModosViewModel(private val catalogo: CatalogoJuego) : ViewModel() {
 
     private val _estado = MutableStateFlow(EstadoModos())
@@ -54,7 +46,6 @@ class ModosViewModel(private val catalogo: CatalogoJuego) : ViewModel() {
         }
     }
 
-    /** Al tocar un modo se pasa a elegir la imagen (04 → 04c). */
     fun elegirModo(modo: ModoJuego) =
         _estado.update { it.copy(eleccion = it.eleccion.copy(modo = modo), viendoImagenes = true) }
 
@@ -79,7 +70,6 @@ class ModosViewModel(private val catalogo: CatalogoJuego) : ViewModel() {
         }
     }
 
-    /** La pantalla ya abrió la partida: se limpia para no abrirla otra vez al volver. */
     fun navegacionHecha() = _estado.update { it.copy(jugada = null) }
 
     companion object {
