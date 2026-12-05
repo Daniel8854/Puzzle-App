@@ -62,6 +62,8 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.dificultadDe
 
 private val Verde = Color(0xFF3CC29A)
 private val NaranjaPista = Color(0xFFF2A93B)
+private val Rojo = Color(0xFFE8637A)
+private const val SEGUNDOS_URGENTES = 10L
 
 @Composable
 fun PantallaPartida(
@@ -72,7 +74,8 @@ fun PantallaPartida(
     continuar: Boolean = false,
     alSiguiente: (modo: String, dificultad: Int, imagenId: String) -> Unit = { _, _, _ -> },
     alRetar: () -> Unit = {},
-    alInicio: () -> Unit = alVolver
+    alInicio: () -> Unit = alVolver,
+    alCambiarDificultad: () -> Unit = alInicio
 ) {
     val context = LocalContext.current
     val modoJuego = ModoJuego.desde(modo)
@@ -136,6 +139,17 @@ fun PantallaPartida(
         )
         return
     }
+    if (final != null && final.resultado.fin == FinPartida.TIEMPO_AGOTADO) {
+        PantallaTiempoAgotado(
+            resumen = final,
+            tablero = partida.tablero,
+            imagen = entornoActual.imagen,
+            alReintentar = entorno::reiniciar,
+            alCambiarDificultad = alCambiarDificultad,
+            alInicio = alInicio
+        )
+        return
+    }
 
     var confirmarAbandono by remember { mutableStateOf(false) }
     var verTutorial by remember { mutableStateOf(false) }
@@ -158,7 +172,12 @@ fun PantallaPartida(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val contrarreloj = modoJuego == ModoJuego.CONTRARRELOJ
-            Dato(formatoReloj(estado.segundosVisibles), if (contrarreloj) "Quedan" else "Tiempo", MaterialTheme.colorScheme.primary)
+            val urgente = contrarreloj && estado.segundosVisibles <= SEGUNDOS_URGENTES
+            Dato(
+                formatoReloj(estado.segundosVisibles),
+                if (contrarreloj) "Quedan" else "Tiempo",
+                if (urgente) Rojo else MaterialTheme.colorScheme.primary
+            )
             Dato("${partida.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
             Dato("${partida.piezasEnSuLugar}/${partida.totalPiezas}", "Piezas OK", Verde)
         }
@@ -249,19 +268,8 @@ fun PantallaPartida(
         )
     }
 
-    final?.resultado?.let { r ->
-        when (r.fin) {
-            FinPartida.RENDIDA -> Solucion(entornoActual.imagen, alReintentar = entorno::reiniciar, alInicio = alInicio)
-            else -> AlertDialog(
-                onDismissRequest = {},
-                title = { Text("Se acabó el tiempo") },
-                text = {
-                    Text("Movimientos: ${r.movimientos}\nTiempo: ${formatoReloj(r.tiempoMs / 1000)}\n" +
-                        "Piezas en su lugar: ${r.piezasEnSuLugar}/${r.totalPiezas}")
-                },
-                confirmButton = { TextButton(onClick = alVolver) { Text("Volver") } }
-            )
-        }
+    if (final?.resultado?.fin == FinPartida.RENDIDA) {
+        Solucion(entornoActual.imagen, alReintentar = entorno::reiniciar, alInicio = alInicio)
     }
 }
 

@@ -151,7 +151,8 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
                 },
                 alRetar = { nav.navigate(Rutas.DUELO) { popUpTo(Rutas.INICIO) } },
-                alInicio = { nav.popBackStack(Rutas.INICIO, inclusive = false) }
+                alInicio = { nav.popBackStack(Rutas.INICIO, inclusive = false) },
+                alCambiarDificultad = { nav.navigate(Rutas.MODOS) { popUpTo(Rutas.INICIO) } }
             )
         }
 

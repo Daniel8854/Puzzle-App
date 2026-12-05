@@ -18,7 +18,8 @@ fun esFotoPropia(imagenId: String): Boolean = imagenId.startsWith(PREFIJO_FOTO)
 data class ResumenPartida(
     val resultado: ResultadoPartida,
     val puntos: Int,
-    val nuevoRecord: Boolean
+    val nuevoRecord: Boolean,
+    val mejorMarca: Int? = null
 )
 
 class RepositorioProgreso(context: Context) {
@@ -34,10 +35,15 @@ class RepositorioProgreso(context: Context) {
         val cuenta = SesionLocal.cuentaId.value
         val conFoto = esFotoPropia(imagenId)
         val anterior = if (conFoto) null else bd.resultados().record(cuenta, modo, dificultad)
+        val marca = if (conFoto) null else bd.resultados().mejorMarca(cuenta, modo, dificultad)
         val fila = resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs, imagenId)
         bd.resultados().insertar(fila)
         bd.partidas().borrar(cuenta)
-        return ResumenPartida(resultado, fila.puntos, fila.completada && !conFoto && Puntaje.esNuevoRecord(anterior, fila.puntos))
+        return ResumenPartida(
+            resultado, fila.puntos,
+            nuevoRecord = fila.completada && !conFoto && Puntaje.esNuevoRecord(anterior, fila.puntos),
+            mejorMarca = marca
+        )
     }
 
     suspend fun guardarEnCurso(partida: PartidaGuardada) = bd.partidas().guardar(partida)
@@ -81,5 +87,6 @@ fun resultadoLocal(
     imagenId = imagenId,
     puntos = Puntaje.de(dificultad, r),
     pistas = r.pistas,
-    fotoPropia = esFotoPropia(imagenId)
+    fotoPropia = esFotoPropia(imagenId),
+    piezasEnSuLugar = r.piezasEnSuLugar
 )

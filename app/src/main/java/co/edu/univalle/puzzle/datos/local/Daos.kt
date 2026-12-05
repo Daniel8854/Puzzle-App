@@ -27,6 +27,9 @@ interface ResultadoDao {
     @Query("SELECT MAX(puntos) FROM resultados WHERE cuentaId = :cuentaId AND modo = :modo AND dificultad = :dificultad AND completada = 1 AND fotoPropia = 0")
     suspend fun record(cuentaId: String, modo: String, dificultad: Int): Int?
 
+    @Query("SELECT MAX(piezasEnSuLugar) FROM resultados WHERE cuentaId = :cuentaId AND modo = :modo AND dificultad = :dificultad AND fotoPropia = 0")
+    suspend fun mejorMarca(cuentaId: String, modo: String, dificultad: Int): Int?
+
     @Query("SELECT dificultad, MAX(puntos) AS puntos FROM resultados WHERE cuentaId = :cuentaId AND completada = 1 AND fotoPropia = 0 GROUP BY dificultad")
     fun recordsFlujo(cuentaId: String): Flow<List<RecordDificultad>>
 
