@@ -17,7 +17,9 @@ data class Partida(
     val limiteMs: Long? = null,
     private val acumuladoMs: Long = 0,
     private val desdeMs: Long? = null,
-    val resultado: ResultadoPartida? = null
+    val resultado: ResultadoPartida? = null,
+    /** Movimientos válidos con su instante, para reproducir la partida (T-72). */
+    val registro: List<Movimiento> = emptyList()
 ) {
     val terminada: Boolean get() = resultado != null
     val enPausa: Boolean get() = desdeMs == null && !terminada
@@ -51,7 +53,11 @@ data class Partida(
         val vigente = revisarTiempo(ahoraMs)
         if (vigente.terminada || vigente.enPausa) return vigente
         val nuevo = vigente.tablero.mover(posicion) ?: return vigente
-        val movida = vigente.copy(tablero = nuevo, movimientos = vigente.movimientos + 1)
+        val movida = vigente.copy(
+            tablero = nuevo,
+            movimientos = vigente.movimientos + 1,
+            registro = vigente.registro + Movimiento(posicion, vigente.tiempoMs(ahoraMs))
+        )
         return if (nuevo.estaResuelto()) movida.terminar(FinPartida.COMPLETADA, movida.tiempoMs(ahoraMs)) else movida
     }
 
