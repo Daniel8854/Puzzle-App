@@ -43,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.ui.juego.formatoPuntos
+import co.edu.univalle.puzzle.ui.juego.formatoReloj
+import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.navegacion.Rutas
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
@@ -50,24 +52,20 @@ import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 private val Naranja = Color(0xFFF2A93B)
 private val Verde = Color(0xFF3CC29A)
 
-/**
- * Pantalla 03 · Inicio (T-30). Clásico y Contrarreloj empiezan de una vez con la dificultad elegida
- * y una imagen automática; «Ver todos» abre la pantalla de modos para elegir la imagen a mano.
- */
 @Composable
 fun PantallaInicio(
     alNavegar: (String) -> Unit,
-    alJugar: (modo: String, dificultad: Int, imagenId: String) -> Unit,
+    alJugar: (Jugada) -> Unit,
     vm: InicioViewModel = viewModel(factory = InicioViewModel.fabrica(LocalContext.current))
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     LaunchedEffect(estado.jugada) {
         estado.jugada?.let {
             vm.navegacionHecha()
-            alJugar(it.modo, it.dificultad, it.imagenId)
+            alJugar(it)
         }
     }
-    ContenidoInicio(estado, alNavegar, vm::jugar, vm::elegirDificultad)
+    ContenidoInicio(estado, alNavegar, vm::jugar, vm::elegirDificultad, vm::continuar)
 }
 
 @Composable
@@ -75,7 +73,8 @@ private fun ContenidoInicio(
     estado: EstadoInicio,
     alNavegar: (String) -> Unit,
     alJugar: (ModoJuego) -> Unit,
-    alElegirDificultad: (Dificultad) -> Unit
+    alElegirDificultad: (Dificultad) -> Unit,
+    alContinuar: () -> Unit = {}
 ) {
     Scaffold(bottomBar = { BarraInferior(Rutas.INICIO, alNavegar) }) { relleno ->
         Column(
@@ -88,6 +87,7 @@ private fun ContenidoInicio(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Saludo(estado.nombre)
+            estado.enCurso?.let { TarjetaContinuar(it, alContinuar) }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Titulo("Modos de juego", Modifier.weight(1f))
@@ -122,13 +122,37 @@ private fun ContenidoInicio(
                 Dato("—", "Ranking")
             }
 
-            // Accesos que en el Figma están en Perfil (llega en el Sprint 3).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Acceso("⚔ Duelo VS") { alNavegar(Rutas.DUELO) }
                 Acceso("Amigos") { alNavegar(Rutas.AMIGOS) }
                 Acceso("Configuración") { alNavegar(Rutas.CONFIGURACION) }
             }
         }
+    }
+}
+
+@Composable
+private fun TarjetaContinuar(p: PartidaEnCurso, alTocar: () -> Unit) {
+    val modo = ModoJuego.desde(p.modo)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(role = Role.Button, onClickLabel = "Continuar partida", onClick = alTocar)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Continuar partida", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(
+                "${modo.nombre} · ${p.tamano}×${p.tamano} · ${formatoReloj(p.tiempoMs / 1000)} · ${p.movimientos} mov.",
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text("${p.piezasEnSuLugar}/${p.totalPiezas} piezas en su lugar", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+        }
+        Text("▶", color = Color.White, fontSize = 22.sp)
     }
 }
 
@@ -193,7 +217,6 @@ private fun Acceso(texto: String, alTocar: () -> Unit) {
     ) { Text(texto, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
 }
 
-/** Barra inferior del Figma: Inicio, Ranking, Mis fotos y Perfil. */
 @Composable
 fun BarraInferior(actual: String, alNavegar: (String) -> Unit) {
     val pestanas = listOf(

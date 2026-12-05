@@ -26,9 +26,12 @@ class PartidaViewModel(
     limiteMs: Long?,
     private val reloj: () -> Long = System::currentTimeMillis,
     private val alTerminar: (ResultadoPartida) -> Unit = {},
-    escopoReloj: CoroutineScope? = null
+    escopoReloj: CoroutineScope? = null,
+    restaurada: Partida? = null
 ) : ViewModel() {
-    private val _estado = MutableStateFlow(armar(Partida.nueva(tablero, reloj(), limiteMs)))
+    private val _estado = MutableStateFlow(
+        armar(restaurada?.reanudar(reloj()) ?: Partida.nueva(tablero, reloj(), limiteMs))
+    )
     val estado: StateFlow<EstadoPartida> = _estado.asStateFlow()
     private var avisado = false
 
@@ -45,6 +48,10 @@ class PartidaViewModel(
     fun mover(posicion: Int) = actualizar(_estado.value.partida.mover(posicion, reloj()))
     fun pausar() = actualizar(_estado.value.partida.pausar(reloj()))
     fun reanudar() = actualizar(_estado.value.partida.reanudar(reloj()))
+
+    fun rendirse() = actualizar(_estado.value.partida.rendirse(reloj()))
+
+    fun partidaActual(): Partida = _estado.value.partida
 
     private fun actualizar(partida: Partida) {
         _estado.value = armar(partida)
@@ -65,15 +72,15 @@ class PartidaViewModel(
         fun fabrica(
             tablero: Tablero,
             limiteMs: Long?,
-            alTerminar: (ResultadoPartida) -> Unit = {}
+            alTerminar: (ResultadoPartida) -> Unit = {},
+            restaurada: Partida? = null
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PartidaViewModel(tablero, limiteMs, alTerminar = alTerminar) }
+            initializer { PartidaViewModel(tablero, limiteMs, alTerminar = alTerminar, restaurada = restaurada) }
         }
     }
 }
 
 fun formatoReloj(segundos: Long): String = "%d:%02d".format(segundos / 60, segundos % 60)
 
-/** Puntos con separador de miles a la colombiana: 1808 → «1.808». */
 fun formatoPuntos(puntos: Int): String =
     java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-CO")).format(puntos)

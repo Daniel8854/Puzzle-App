@@ -15,6 +15,7 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,40 +24,41 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
-/** Estado de la pantalla 03 · Inicio. */
 data class EstadoInicio(
     val nombre: String = "Jugador",
     val dificultad: Dificultad = Dificultad.FACIL,
     val completadas: Int = 0,
-    /** Mejor puntaje por tamaño de tablero (T-32). */
     val records: Map<Int, Int> = emptyMap(),
     val preparando: Boolean = false,
     val error: String? = null,
-    /** Cuando deja de ser null, la pantalla abre la partida. */
+    val enCurso: PartidaEnCurso? = null,
     val jugada: Jugada? = null
 )
 
-/** Lo que Inicio necesita de los datos. Es una interfaz para probar el ViewModel sin teléfono. */
+data class PartidaEnCurso(
+    val modo: String,
+    val tamano: Int,
+    val imagenId: String,
+    val movimientos: Int,
+    val tiempoMs: Long,
+    val piezasEnSuLugar: Int,
+    val totalPiezas: Int
+)
+
 interface FuenteInicio {
-    /** Nombre del jugador con cuenta; null para el invitado o sin conexión. */
     suspend fun nombre(): String?
 
     fun completadas(): Flow<Int>
 
-    /** Récord personal por tamaño de tablero (3, 4 o 5). */
     fun records(): Flow<Map<Int, Int>>
 
-    /** Imágenes que se pueden jugar ya, sin descargar nada. */
+    fun enCurso(): Flow<PartidaEnCurso?>
+
     suspend fun imagenesDisponibles(): List<String>
 
-    /** Imágenes jugadas, de la más reciente a la más antigua. */
     suspend fun imagenesRecientes(): List<String>
 }
 
-/**
- * Inicio (T-30): elige la dificultad y empieza una partida Clásica (o Contrarreloj) con una imagen
- * que se elige sola sin repetir las últimas jugadas (RF-19, RF-52).
- */
 class InicioViewModel(
     private val fuente: FuenteInicio,
     private val aleatorio: Random = Random.Default
@@ -74,6 +76,9 @@ class InicioViewModel(
         }
         viewModelScope.launch {
             fuente.records().collect { r -> _estado.update { it.copy(records = r) } }
+        }
+        viewModelScope.launch {
+            fuente.enCurso().collect { p -> _estado.update { it.copy(enCurso = p) } }
         }
     }
 
@@ -93,7 +98,11 @@ class InicioViewModel(
         }
     }
 
-    /** La pantalla ya abrió la partida: se limpia para no abrirla otra vez al volver. */
+    fun continuar() {
+        val p = _estado.value.enCurso ?: return
+        _estado.update { it.copy(jugada = Jugada(p.modo, p.tamano, p.imagenId, continuar = true)) }
+    }
+
     fun navegacionHecha() = _estado.update { it.copy(jugada = null) }
 
     companion object {
@@ -103,7 +112,6 @@ class InicioViewModel(
     }
 }
 
-/** Fuente real: catálogo (T-71), progreso en el teléfono (T-17) y perfil en Firestore. */
 fun fuenteInicio(context: Context): FuenteInicio {
     val app = context.applicationContext
     val catalogo = catalogoJuego(app)
@@ -118,6 +126,13 @@ fun fuenteInicio(context: Context): FuenteInicio {
         override fun completadas() = progreso.completadasFlujo()
 
         override fun records() = progreso.recordsFlujo()
+
+        override fun enCurso() = progreso.partidaEnCursoFlujo().map { g ->
+            g?.let {
+                val p = it.aPartida()
+                PartidaEnCurso(it.modo, it.tamano, it.imagenId, it.movimientos, it.tiempoMs, p.piezasEnSuLugar, p.totalPiezas)
+            }
+        }
 
         override suspend fun imagenesDisponibles() = catalogo.todas().filter { it.disponibleSinConexion }.map { it.id }
 

@@ -1,51 +1,69 @@
 package co.edu.univalle.puzzle.ui.pantallas.partida
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.motor.FinPartida
-import co.edu.univalle.puzzle.motor.Mezcla
+import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
+import co.edu.univalle.puzzle.ui.acceso.BotonSecundario
 import co.edu.univalle.puzzle.ui.juego.PartidaViewModel
 import co.edu.univalle.puzzle.ui.juego.TableroPuzzle
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
-import co.edu.univalle.puzzle.ui.pantallas.BarraSuperior
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.dificultadDe
-import kotlin.random.Random
 
-/**
- * Pantalla 05 · Partida (T-73, versión básica): tablero con la imagen elegida, reloj,
- * movimientos y progreso. Al terminar guarda el resultado en el teléfono (T-17).
- * Al completarla muestra la pantalla 06 · Resultado con puntos y récord (T-32).
- * Pistas, reiniciar y abandonar llegan en el Sprint 2.
- * Dos ViewModels: [PartidaViewModel] lleva el tablero y el reloj, y [EntornoPartidaViewModel]
- * carga la imagen y guarda el resultado.
- */
+private val Verde = Color(0xFF3CC29A)
+
 @Composable
 fun PantallaPartida(
     modo: String,
     dificultad: Int,
     imagenId: String,
     alVolver: () -> Unit,
+    continuar: Boolean = false,
     alSiguiente: (modo: String, dificultad: Int, imagenId: String) -> Unit = { _, _, _ -> },
     alRetar: () -> Unit = {},
     alInicio: () -> Unit = alVolver
@@ -53,19 +71,10 @@ fun PantallaPartida(
     val context = LocalContext.current
     val modoJuego = ModoJuego.desde(modo)
     val nivel = dificultadDe(dificultad)
-    val semilla = remember { Random.nextLong() }
 
     val entorno: EntornoPartidaViewModel = viewModel(
-        factory = EntornoPartidaViewModel.fabrica(imagenId, modoJuego.clave, nivel.tamano, context)
+        factory = EntornoPartidaViewModel.fabrica(imagenId, modoJuego.clave, nivel.tamano, context, continuar)
     )
-    val vm: PartidaViewModel = viewModel(
-        factory = PartidaViewModel.fabrica(
-            tablero = Mezcla.mezclar(nivel, semilla),
-            limiteMs = modoJuego.limiteMs(nivel),
-            alTerminar = entorno::terminar
-        )
-    )
-    val estado by vm.estado.collectAsStateWithLifecycle()
     val entornoActual by entorno.estado.collectAsStateWithLifecycle()
     LaunchedEffect(entornoActual.siguiente) {
         entornoActual.siguiente?.let {
@@ -73,6 +82,34 @@ fun PantallaPartida(
             alSiguiente(it.modo, it.dificultad, it.imagenId)
         }
     }
+
+    val inicio = entornoActual.inicio
+    if (inicio == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val vm: PartidaViewModel = viewModel(
+        key = "tablero-${inicio.ronda}",
+        factory = PartidaViewModel.fabrica(
+            tablero = inicio.mezclado.tablero,
+            limiteMs = modoJuego.limiteMs(nivel),
+            alTerminar = entorno::terminar,
+            restaurada = inicio.restaurada
+        )
+    )
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    val partida = estado.partida
+
+    val pausarYGuardar = {
+        vm.pausar()
+        entorno.guardar(vm.partidaActual())
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { pausarYGuardar() }
+    val salir = {
+        pausarYGuardar()
+        alVolver()
+    }
+    BackHandler(onBack = salir)
 
     val final = entornoActual.final
     if (final != null && final.resultado.fin == FinPartida.COMPLETADA) {
@@ -88,47 +125,199 @@ fun PantallaPartida(
         return
     }
 
-    Scaffold(topBar = { BarraSuperior(entornoActual.titulo, alVolver) }) { relleno ->
-        Column(
-            Modifier.fillMaxSize().padding(relleno).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    var confirmarAbandono by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        EncabezadoPartida(
+            titulo = entornoActual.titulo,
+            subtitulo = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano} ${nivel.nombre}",
+            alVolver = salir,
+            alPausar = pausarYGuardar
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val contrarreloj = modoJuego == ModoJuego.CONTRARRELOJ
+            Dato(formatoReloj(estado.segundosVisibles), if (contrarreloj) "Quedan" else "Tiempo", MaterialTheme.colorScheme.primary)
+            Dato("${partida.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
+            Dato("${partida.piezasEnSuLugar}/${partida.totalPiezas}", "Piezas OK", Verde)
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(8.dp)
         ) {
-            Text("${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano} ${nivel.nombre}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Dato(formatoReloj(estado.segundosVisibles), if (modoJuego == ModoJuego.CONTRARRELOJ) "Quedan" else "Tiempo")
-                Dato("${estado.partida.movimientos}", "Movimientos")
-                Dato("${estado.partida.piezasEnSuLugar}/${estado.partida.totalPiezas}", "Piezas OK")
+            if (partida.enPausa) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) { Text("Juego en pausa", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+            } else {
+                TableroPuzzle(
+                    tablero = partida.tablero,
+                    alMover = vm::mover,
+                    imagen = entornoActual.imagen,
+                    bloqueado = partida.terminada,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            LinearProgressIndicator(progress = { estado.partida.progreso }, modifier = Modifier.fillMaxWidth())
-            TableroPuzzle(
-                tablero = estado.partida.tablero,
-                alMover = vm::mover,
-                imagen = entornoActual.imagen,
-                bloqueado = estado.partida.terminada,
-                modifier = Modifier.fillMaxWidth()
-            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                Text("Progreso", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${(partida.progreso * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = { partida.progreso }, modifier = Modifier.fillMaxWidth())
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Herramienta("↻", "Reiniciar", "Mezclar de nuevo", habilitada = !partida.terminada, alTocar = entorno::reiniciar)
+            Herramienta("⚑", "Abandonar", "Sin resultado", habilitada = !partida.terminada) { confirmarAbandono = true }
         }
     }
 
-    final?.resultado?.let { r ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(if (r.fin == FinPartida.COMPLETADA) "¡Puzzle completado!" else "Se acabó el tiempo") },
-            text = {
-                Text("Movimientos: ${r.movimientos}\nTiempo: ${formatoReloj(r.tiempoMs / 1000)}\n" +
-                    "Piezas en su lugar: ${r.piezasEnSuLugar}/${r.totalPiezas}")
-            },
-            confirmButton = { TextButton(onClick = alVolver) { Text("Volver") } }
+    if (partida.enPausa && final == null) {
+        ModalPausa(
+            resumen = "${formatoReloj(estado.segundosVisibles)} · ${partida.movimientos} movimientos",
+            alContinuar = vm::reanudar,
+            alReiniciar = entorno::reiniciar,
+            alSalir = {
+                entorno.guardar(vm.partidaActual())
+                alInicio()
+            }
         )
+    }
+
+    if (confirmarAbandono) {
+        AlertDialog(
+            onDismissRequest = { confirmarAbandono = false },
+            title = { Text("¿Abandonar la partida?") },
+            text = { Text("Verás la imagen resuelta y la partida queda como no completada, con 0 puntos.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarAbandono = false
+                    vm.rendirse()
+                }) { Text("Abandonar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmarAbandono = false }) { Text("Seguir jugando") } }
+        )
+    }
+
+    final?.resultado?.let { r ->
+        when (r.fin) {
+            FinPartida.RENDIDA -> Solucion(entornoActual.imagen, alReintentar = entorno::reiniciar, alInicio = alInicio)
+            else -> AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Se acabó el tiempo") },
+                text = {
+                    Text("Movimientos: ${r.movimientos}\nTiempo: ${formatoReloj(r.tiempoMs / 1000)}\n" +
+                        "Piezas en su lugar: ${r.piezasEnSuLugar}/${r.totalPiezas}")
+                },
+                confirmButton = { TextButton(onClick = alVolver) { Text("Volver") } }
+            )
+        }
     }
 }
 
 @Composable
-private fun Dato(valor: String, etiqueta: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(valor, style = MaterialTheme.typography.titleLarge)
+private fun EncabezadoPartida(titulo: String, subtitulo: String, alVolver: () -> Unit, alPausar: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BotonCuadrado("←", "Volver", alVolver)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(subtitulo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        BotonCuadrado("❚❚", "Pausa", alPausar)
+    }
+}
+
+@Composable
+private fun BotonCuadrado(texto: String, descripcion: String, alTocar: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+            .clickable(role = Role.Button, onClickLabel = descripcion, onClick = alTocar),
+        contentAlignment = Alignment.Center
+    ) { Text(texto, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun RowScope.Dato(valor: String, etiqueta: String, color: Color) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
         Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun RowScope.Herramienta(
+    icono: String,
+    titulo: String,
+    detalle: String,
+    habilitada: Boolean = true,
+    colorIcono: Color = MaterialTheme.colorScheme.primaryContainer,
+    alTocar: () -> Unit
+) {
+    Column(
+        Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .clickable(enabled = habilitada, role = Role.Button, onClick = alTocar)
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (habilitada) colorIcono else Color(0xFFE6E4EE)),
+            contentAlignment = Alignment.Center
+        ) { Text(icono, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+        Text(titulo, fontWeight = FontWeight.Bold, color = if (habilitada) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(detalle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ModalPausa(resumen: String, alContinuar: () -> Unit, alReiniciar: () -> Unit, alSalir: () -> Unit) {
+    Dialog(onDismissRequest = alContinuar) {
+        Column(
+            Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Juego en pausa", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(resumen, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BotonPrincipal("▶  Continuar", habilitado = true, alPulsar = alContinuar)
+            BotonSecundario("↻  Reiniciar puzzle", alReiniciar)
+            TextButton(onClick = alSalir) { Text("Salir al inicio") }
+        }
+    }
+}
+
+@Composable
+private fun Solucion(imagen: ImageBitmap?, alReintentar: () -> Unit, alInicio: () -> Unit) {
+    Dialog(onDismissRequest = {}) {
+        Column(
+            Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Así se veía resuelto", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (imagen != null) {
+                Image(
+                    imagen, "Imagen resuelta", contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                )
+            }
+            Text("La partida quedó sin completar: 0 puntos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BotonPrincipal("↻  Intentar otra vez", habilitado = true, alPulsar = alReintentar)
+            TextButton(onClick = alInicio) { Text("Volver al inicio") }
+        }
     }
 }

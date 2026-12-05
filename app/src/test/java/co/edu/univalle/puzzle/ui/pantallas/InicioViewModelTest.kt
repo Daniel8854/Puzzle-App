@@ -39,11 +39,11 @@ class InicioViewModelTest {
         override fun completadas() = hechas
         val mejores = MutableStateFlow(mapOf(3 to 900))
         override fun records() = mejores
+        val guardada = MutableStateFlow<PartidaEnCurso?>(null)
+        override fun enCurso() = guardada
         override suspend fun imagenesDisponibles() = disponibles
         override suspend fun imagenesRecientes() = recientes
     }
-
-    // ---------- Imagen automática (RF-52) ----------
 
     @Test
     fun `no repite ninguna de las ultimas imagenes jugadas`() {
@@ -65,8 +65,6 @@ class InicioViewModelTest {
     fun `sin imagenes no elige nada`() {
         assertNull(ImagenAutomatica.elegir(emptyList(), listOf("a")))
     }
-
-    // ---------- Inicio (T-30) ----------
 
     @Test
     fun `muestra el nombre y las partidas completadas`() = runTest(despachador) {
@@ -108,5 +106,19 @@ class InicioViewModelTest {
         advanceUntilIdle()
         assertNull(vm.estado.value.jugada)
         assertNotNull(vm.estado.value.error)
+    }
+
+    @Test
+    fun `continuar partida abre la guardada donde quedo (T-26)`() = runTest(despachador) {
+        val fuente = FuenteFalsa(listOf("gato"))
+        val vm = InicioViewModel(fuente)
+        vm.continuar()
+        advanceUntilIdle()
+        assertNull(vm.estado.value.jugada)
+        fuente.guardada.value = PartidaEnCurso("contrarreloj", 4, "playa", 12, 40_000, 9, 15)
+        advanceUntilIdle()
+        assertEquals(12, vm.estado.value.enCurso?.movimientos)
+        vm.continuar()
+        assertEquals(Jugada("contrarreloj", 4, "playa", continuar = true), vm.estado.value.jugada)
     }
 }

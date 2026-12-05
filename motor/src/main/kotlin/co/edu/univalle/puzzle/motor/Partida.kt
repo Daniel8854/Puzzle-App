@@ -1,6 +1,6 @@
 package co.edu.univalle.puzzle.motor
 
-enum class FinPartida { COMPLETADA, TIEMPO_AGOTADO }
+enum class FinPartida { COMPLETADA, TIEMPO_AGOTADO, RENDIDA }
 
 data class ResultadoPartida(
     val fin: FinPartida,
@@ -8,11 +8,9 @@ data class ResultadoPartida(
     val tiempoMs: Long,
     val piezasEnSuLugar: Int,
     val totalPiezas: Int,
-    /** Pistas usadas; cada una descuenta puntos (T-32). */
     val pistas: Int = 0
 )
 
-// No lee el reloj: cada operación recibe el instante actual (ahoraMs), así se prueba sin esperar.
 data class Partida(
     val tablero: Tablero,
     val movimientos: Int = 0,
@@ -20,9 +18,7 @@ data class Partida(
     private val acumuladoMs: Long = 0,
     private val desdeMs: Long? = null,
     val resultado: ResultadoPartida? = null,
-    /** Movimientos válidos con su instante, para reproducir la partida (T-72). */
     val registro: List<Movimiento> = emptyList(),
-    /** Pistas usadas en la partida (RF-15). */
     val pistas: Int = 0
 ) {
     val terminada: Boolean get() = resultado != null
@@ -63,6 +59,11 @@ data class Partida(
             registro = vigente.registro + Movimiento(posicion, vigente.tiempoMs(ahoraMs))
         )
         return if (nuevo.estaResuelto()) movida.terminar(FinPartida.COMPLETADA, movida.tiempoMs(ahoraMs)) else movida
+    }
+
+    fun rendirse(ahoraMs: Long): Partida {
+        val vigente = revisarTiempo(ahoraMs)
+        return if (vigente.terminada) vigente else vigente.terminar(FinPartida.RENDIDA, vigente.tiempoMs(ahoraMs))
     }
 
     private fun terminar(fin: FinPartida, tiempo: Long) = copy(
