@@ -39,8 +39,26 @@ class ValidacionCuentaTest {
 
     @Test
     fun `contrasena necesita al menos 8 caracteres`() {
-        assertNotNull(ValidacionCuenta.contrasena("1234567"))
-        assertNull(ValidacionCuenta.contrasena("12345678"))
+        assertEquals("Mínimo 8 caracteres", ValidacionCuenta.contrasena("Ab1#xyz"))
+        assertNull(ValidacionCuenta.contrasena("Ab1#xyzw"))
+    }
+
+    @Test
+    fun `contrasena fuerte lleva mayuscula, minuscula, numero y simbolo`() {
+        assertNull(ValidacionCuenta.contrasena("Secreto#123"))
+        assertNull(ValidacionCuenta.contrasena("Clave Larga 9!"))
+        assertEquals("Falta una mayúscula, un número, un símbolo (como ! @ # \$ %)", ValidacionCuenta.contrasena("secretoabc"))
+        assertEquals("Falta una minúscula", ValidacionCuenta.contrasena("SECRETO#123"))
+        assertEquals("Falta un número", ValidacionCuenta.contrasena("Secreto#abc"))
+        assertEquals("Falta un símbolo (como ! @ # \$ %)", ValidacionCuenta.contrasena("Secreto123"))
+        assertNotNull(ValidacionCuenta.contrasena("12345678"))
+        assertNotNull(ValidacionCuenta.contrasena("aaaaaaaa"))
+    }
+
+    @Test
+    fun `contrasena de mas de 64 caracteres es invalida`() {
+        assertNull(ValidacionCuenta.contrasena("Aa1#" + "x".repeat(60)))
+        assertEquals("Máximo 64 caracteres", ValidacionCuenta.contrasena("Aa1#" + "x".repeat(61)))
     }
 
     @Test

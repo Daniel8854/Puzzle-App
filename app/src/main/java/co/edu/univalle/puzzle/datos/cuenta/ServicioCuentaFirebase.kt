@@ -38,10 +38,6 @@ open class ServicioCuentaFirebase(private val context: Context) : ServicioCuenta
     override suspend fun registrar(datos: DatosRegistro): ResultadoCuenta = conErrores(enLogin = false) {
         val nombreClave = datos.nombre.trim().lowercase()
         val db = Nube.firestore
-        // Se revisa antes de crear la cuenta para no dejar cuentas sin perfil.
-        if (db.collection(Colecciones.NOMBRES).document(nombreClave).get().await().exists()) {
-            return@conErrores ResultadoCuenta.Error(ErrorCuenta.NOMBRE_EN_USO)
-        }
         val consentimiento = AvisoPrivacidad.consentir(datos.aceptoPrivacidad, datos.mayorDeEdad, System.currentTimeMillis())
         val usuario = Nube.auth.createUserWithEmailAndPassword(datos.correo, datos.contrasena).await().user
             ?: return@conErrores ResultadoCuenta.Error(ErrorCuenta.DESCONOCIDO)
