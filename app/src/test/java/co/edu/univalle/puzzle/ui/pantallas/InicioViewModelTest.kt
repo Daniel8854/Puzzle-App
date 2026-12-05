@@ -1,0 +1,112 @@
+package co.edu.univalle.puzzle.ui.pantallas
+
+import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
+import co.edu.univalle.puzzle.motor.Dificultad
+import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
+import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.random.Random
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class InicioViewModelTest {
+
+    private val despachador = StandardTestDispatcher()
+
+    @Before fun antes() = Dispatchers.setMain(despachador)
+    @After fun despues() = Dispatchers.resetMain()
+
+    private class FuenteFalsa(
+        val disponibles: List<String>,
+        val recientes: List<String> = emptyList(),
+        val nombreJugador: String? = null
+    ) : FuenteInicio {
+        val hechas = MutableStateFlow(3)
+        override suspend fun nombre() = nombreJugador
+        override fun completadas() = hechas
+        val mejores = MutableStateFlow(mapOf(3 to 900))
+        override fun records() = mejores
+        override suspend fun imagenesDisponibles() = disponibles
+        override suspend fun imagenesRecientes() = recientes
+    }
+
+    // ---------- Imagen automática (RF-52) ----------
+
+    @Test
+    fun `no repite ninguna de las ultimas imagenes jugadas`() {
+        val disponibles = (1..12).map { "img$it" }
+        val recientes = (1..10).map { "img$it" }
+        repeat(50) { semilla ->
+            val elegida = ImagenAutomatica.elegir(disponibles, recientes, Random(semilla))
+            assertTrue(elegida in listOf("img11", "img12"))
+        }
+    }
+
+    @Test
+    fun `si todas se jugaron hace poco elige la que lleva mas tiempo sin salir`() {
+        val elegida = ImagenAutomatica.elegir(listOf("a", "b", "c"), listOf("b", "a", "c", "b"))
+        assertEquals("c", elegida)
+    }
+
+    @Test
+    fun `sin imagenes no elige nada`() {
+        assertNull(ImagenAutomatica.elegir(emptyList(), listOf("a")))
+    }
+
+    // ---------- Inicio (T-30) ----------
+
+    @Test
+    fun `muestra el nombre y las partidas completadas`() = runTest(despachador) {
+        val fuente = FuenteFalsa(listOf("gato"), nombreJugador = "Laura")
+        val vm = InicioViewModel(fuente)
+        advanceUntilIdle()
+        assertEquals("Laura", vm.estado.value.nombre)
+        assertEquals(3, vm.estado.value.completadas)
+        fuente.hechas.value = 4
+        advanceUntilIdle()
+        assertEquals(4, vm.estado.value.completadas)
+        assertEquals(900, vm.estado.value.records[3])
+    }
+
+    @Test
+    fun `el invitado se saluda como Jugador`() = runTest(despachador) {
+        val vm = InicioViewModel(FuenteFalsa(listOf("gato")))
+        advanceUntilIdle()
+        assertEquals("Jugador", vm.estado.value.nombre)
+    }
+
+    @Test
+    fun `Clasico empieza con la dificultad elegida y una imagen nueva (RF-19)`() = runTest(despachador) {
+        val vm = InicioViewModel(FuenteFalsa(listOf("gato", "playa"), recientes = listOf("gato")))
+        advanceUntilIdle()
+        vm.elegirDificultad(Dificultad.MEDIO)
+        vm.jugar(ModoJuego.CLASICO)
+        advanceUntilIdle()
+        assertEquals(Jugada("clasico", 4, "playa"), vm.estado.value.jugada)
+        vm.navegacionHecha()
+        assertNull(vm.estado.value.jugada)
+    }
+
+    @Test
+    fun `sin imagenes avisa y no abre la partida`() = runTest(despachador) {
+        val vm = InicioViewModel(FuenteFalsa(emptyList()))
+        advanceUntilIdle()
+        vm.jugar(ModoJuego.CONTRARRELOJ)
+        advanceUntilIdle()
+        assertNull(vm.estado.value.jugada)
+        assertNotNull(vm.estado.value.error)
+    }
+}

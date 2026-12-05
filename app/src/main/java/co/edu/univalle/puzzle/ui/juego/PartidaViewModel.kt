@@ -73,3 +73,7 @@ class PartidaViewModel(
 }
 
 fun formatoReloj(segundos: Long): String = "%d:%02d".format(segundos / 60, segundos % 60)
+
+/** Puntos con separador de miles a la colombiana: 1808 → «1.808». */
+fun formatoPuntos(puntos: Int): String =
+    java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-CO")).format(puntos)

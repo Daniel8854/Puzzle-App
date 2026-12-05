@@ -7,7 +7,9 @@ data class ResultadoPartida(
     val movimientos: Int,
     val tiempoMs: Long,
     val piezasEnSuLugar: Int,
-    val totalPiezas: Int
+    val totalPiezas: Int,
+    /** Pistas usadas; cada una descuenta puntos (T-32). */
+    val pistas: Int = 0
 )
 
 // No lee el reloj: cada operación recibe el instante actual (ahoraMs), así se prueba sin esperar.
@@ -19,7 +21,9 @@ data class Partida(
     private val desdeMs: Long? = null,
     val resultado: ResultadoPartida? = null,
     /** Movimientos válidos con su instante, para reproducir la partida (T-72). */
-    val registro: List<Movimiento> = emptyList()
+    val registro: List<Movimiento> = emptyList(),
+    /** Pistas usadas en la partida (RF-15). */
+    val pistas: Int = 0
 ) {
     val terminada: Boolean get() = resultado != null
     val enPausa: Boolean get() = desdeMs == null && !terminada
@@ -64,7 +68,7 @@ data class Partida(
     private fun terminar(fin: FinPartida, tiempo: Long) = copy(
         acumuladoMs = tiempo,
         desdeMs = null,
-        resultado = ResultadoPartida(fin, movimientos, tiempo, tablero.piezasEnSuLugar(), tablero.totalPiezas)
+        resultado = ResultadoPartida(fin, movimientos, tiempo, tablero.piezasEnSuLugar(), tablero.totalPiezas, pistas)
     )
 
     companion object {

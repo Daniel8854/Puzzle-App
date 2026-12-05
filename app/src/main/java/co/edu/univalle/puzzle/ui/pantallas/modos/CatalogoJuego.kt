@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
+import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
 import co.edu.univalle.puzzle.motor.ResultadoPartida
 
 /**
@@ -19,9 +20,9 @@ interface CatalogoJuego {
     suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap?
 }
 
-/** Guarda el resultado de una partida (T-17). */
+/** Guarda el resultado de una partida (T-17) con la imagen jugada (T-30) y devuelve puntos y récord (T-32). */
 fun interface RegistroResultados {
-    suspend fun registrar(modo: String, dificultad: Int, resultado: ResultadoPartida)
+    suspend fun registrar(modo: String, dificultad: Int, imagenId: String, resultado: ResultadoPartida): ResumenPartida
 }
 
 /** Catálogo real: el repositorio de T-71. */
@@ -38,5 +39,7 @@ fun catalogoJuego(context: Context): CatalogoJuego {
 /** Registro real: el progreso en el teléfono de T-17. */
 fun registroResultados(context: Context): RegistroResultados {
     val progreso = RepositorioProgreso(context.applicationContext)
-    return RegistroResultados { modo, dificultad, resultado -> progreso.registrar(modo, dificultad, resultado) }
+    return RegistroResultados { modo, dificultad, imagenId, resultado ->
+        progreso.registrar(modo, dificultad, resultado, imagenId)
+    }
 }

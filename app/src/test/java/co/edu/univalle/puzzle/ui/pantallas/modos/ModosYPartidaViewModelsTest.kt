@@ -3,6 +3,7 @@ package co.edu.univalle.puzzle.ui.pantallas.modos
 import androidx.compose.ui.graphics.ImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.datos.catalogo.Ubicacion
+import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
 import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.ResultadoPartida
@@ -113,14 +114,42 @@ class ModosYPartidaViewModelsTest {
     @Test
     fun `la partida muestra el titulo de la imagen y guarda el resultado al terminar`() = runTest(despachador) {
         val guardados = mutableListOf<Triple<String, Int, ResultadoPartida>>()
-        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo)) { m, d, r -> guardados += Triple(m, d, r) }
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { m, d, _, r ->
+            guardados += Triple(m, d, r)
+            ResumenPartida(r, puntos = 865, nuevoRecord = true)
+        })
         advanceUntilIdle()
         assertEquals("Imagen gato", vm.estado.value.titulo)
 
         val resultado = ResultadoPartida(FinPartida.COMPLETADA, movimientos = 30, tiempoMs = 45_000, piezasEnSuLugar = 8, totalPiezas = 8)
         vm.terminar(resultado)
-        assertEquals(resultado, vm.estado.value.final)
         advanceUntilIdle()
+        assertEquals(ResumenPartida(resultado, 865, true), vm.estado.value.final)
         assertEquals(listOf(Triple("clasico", 3, resultado)), guardados)
+    }
+
+    @Test
+    fun `si no se puede guardar igual muestra los puntos sin record`() = runTest(despachador) {
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { _, _, _, _ -> error("disco lleno") })
+        val resultado = ResultadoPartida(FinPartida.COMPLETADA, movimientos = 60, tiempoMs = 90_000, piezasEnSuLugar = 8, totalPiezas = 8, pistas = 1)
+        vm.terminar(resultado)
+        advanceUntilIdle()
+        assertEquals(ResumenPartida(resultado, 695, false), vm.estado.value.final)
+    }
+
+    @Test
+    fun `siguiente puzzle repite modo y dificultad con otra imagen`() = runTest(despachador) {
+        val vm = EntornoPartidaViewModel("gato", "contrarreloj", 4, CatalogoFalso(catalogo), { _, _, _, r -> ResumenPartida(r, 0, false) }) { "playa" }
+        vm.siguiente()
+        advanceUntilIdle()
+        assertEquals(Jugada("contrarreloj", 4, "playa"), vm.estado.value.siguiente)
+        vm.navegacionHecha()
+        assertNull(vm.estado.value.siguiente)
+    }
+
+    @Test
+    fun `los puntos se muestran con separador de miles`() {
+        assertEquals("1.808", co.edu.univalle.puzzle.ui.juego.formatoPuntos(1808))
+        assertEquals("695", co.edu.univalle.puzzle.ui.juego.formatoPuntos(695))
     }
 }
