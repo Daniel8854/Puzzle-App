@@ -93,6 +93,7 @@ private fun ContenidoInicio(
                 Titulo("Modos de juego", Modifier.weight(1f))
                 TextButton(onClick = { alNavegar(Rutas.MODOS) }) { Text("Ver todos") }
             }
+            TextButton(onClick = { alNavegar(Rutas.COMO_SE_JUEGA) }) { Text("? ¿Cómo se juega?") }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ModoMini("∞", MaterialTheme.colorScheme.primary, "Clásico", "Sin límite de tiempo") { alJugar(ModoJuego.CLASICO) }
                 ModoMini("60s", Naranja, "Contrarreloj", "Gana antes que el reloj") { alJugar(ModoJuego.CONTRARRELOJ) }

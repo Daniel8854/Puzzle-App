@@ -7,7 +7,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import co.edu.univalle.puzzle.datos.local.Opcion
 import co.edu.univalle.puzzle.datos.local.PartidaGuardada
+import co.edu.univalle.puzzle.datos.local.RepositorioPreferencias
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
 import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
@@ -26,6 +28,7 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.registroResultados
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -41,6 +44,7 @@ data class EstadoEntornoPartida(
     val titulo: String = "Partida",
     val imagen: ImageBitmap? = null,
     val inicio: InicioPartida? = null,
+    val tutorial: Boolean? = null,
     val final: ResumenPartida? = null,
     val siguiente: Jugada? = null
 )
@@ -64,6 +68,8 @@ class EntornoPartidaViewModel(
     private val continuar: Boolean = false,
     private val guardadas: PartidasGuardadas = SinGuardar,
     private val nuevaSemilla: () -> Long = { Random.nextLong() },
+    private val tutorialVisto: suspend () -> Boolean = { true },
+    private val marcarTutorialVisto: suspend () -> Unit = {},
     private val elegirSiguiente: suspend () -> String? = { null }
 ) : ViewModel() {
 
@@ -76,6 +82,10 @@ class EntornoPartidaViewModel(
             _estado.update { it.copy(titulo = img.titulo) }
             val imagen = runCatching { catalogo.cargar(img) }.getOrNull()
             _estado.update { it.copy(imagen = imagen) }
+        }
+        viewModelScope.launch {
+            val visto = runCatching { tutorialVisto() }.getOrDefault(true)
+            _estado.update { it.copy(tutorial = !visto) }
         }
         if (continuar) {
             viewModelScope.launch {
@@ -92,6 +102,11 @@ class EntornoPartidaViewModel(
     private fun nuevoInicio(ronda: Int): InicioPartida {
         val semilla = nuevaSemilla()
         return InicioPartida(semilla, TableroInicial.generar(dificultad, semilla), ronda = ronda)
+    }
+
+    fun cerrarTutorial(noVolverAMostrar: Boolean) {
+        _estado.update { it.copy(tutorial = false) }
+        if (noVolverAMostrar) viewModelScope.launch { runCatching { marcarTutorialVisto() } }
     }
 
     fun reiniciar() = _estado.update { it.copy(inicio = nuevoInicio((it.inicio?.ronda ?: 0) + 1), final = null) }
@@ -130,10 +145,13 @@ class EntornoPartidaViewModel(
                         override suspend fun cargar() = progreso.partidaEnCurso()
                         override suspend fun guardar(partida: PartidaGuardada) = progreso.guardarEnCurso(partida)
                     }
+                    val preferencias = RepositorioPreferencias(context.applicationContext)
                     EntornoPartidaViewModel(
                         imagenId, modo, dificultad, catalogoJuego(context), registroResultados(context),
                         continuar = continuar,
-                        guardadas = guardadas
+                        guardadas = guardadas,
+                        tutorialVisto = { preferencias.de(SesionLocal.cuentaId.value).first().tutorialVisto },
+                        marcarTutorialVisto = { preferencias.cambiar(SesionLocal.cuentaId.value, Opcion.TUTORIAL_VISTO, true) }
                     ) {
                         ImagenAutomatica.elegir(fuente.imagenesDisponibles(), listOf(imagenId) + fuente.imagenesRecientes())
                     }

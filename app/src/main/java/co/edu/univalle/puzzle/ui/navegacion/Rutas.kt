@@ -11,6 +11,7 @@ object Rutas {
 
     const val INICIO = "inicio"
     const val MODOS = "modos"
+    const val COMO_SE_JUEGA = "como_se_juega"
     const val PARTIDA = "partida/{modo}/{dificultad}/{imagenId}?continuar={continuar}"
 
     const val MIS_FOTOS = "mis_fotos"

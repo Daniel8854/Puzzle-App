@@ -37,6 +37,7 @@ import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaPermisoFotos
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaRecortar
 import co.edu.univalle.puzzle.ui.pantallas.misfotos.PantallaMisFotos
 import co.edu.univalle.puzzle.ui.pantallas.modos.PantallaModos
+import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaComoSeJuega
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaPartida
 
 fun NavHostController.irAInicio() = navigate(Rutas.INICIO) {
@@ -116,6 +117,9 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 alNavegar = { ruta -> nav.navigate(ruta) },
                 alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId, j.continuar)) }
             )
+        }
+        composable(Rutas.COMO_SE_JUEGA) {
+            PantallaComoSeJuega(alEntendido = { volver() })
         }
         composable(Rutas.MODOS) {
             PantallaModos(

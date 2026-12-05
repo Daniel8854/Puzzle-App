@@ -42,6 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,7 +90,11 @@ fun PantallaPartida(
     }
 
     val inicio = entornoActual.inicio
-    if (inicio == null) {
+    if (entornoActual.tutorial == true) {
+        PantallaComoSeJuega(alEntendido = entorno::cerrarTutorial, alVolver = alVolver, conCasilla = true)
+        return
+    }
+    if (inicio == null || entornoActual.tutorial == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
@@ -131,6 +138,8 @@ fun PantallaPartida(
     }
 
     var confirmarAbandono by remember { mutableStateOf(false) }
+    var verTutorial by remember { mutableStateOf(false) }
+    var verOriginal by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -163,7 +172,12 @@ fun PantallaPartida(
                     contentAlignment = Alignment.Center
                 ) { Text("Juego en pausa", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
             } else {
-                TableroPuzzle(
+                if (verOriginal && entornoActual.imagen != null) {
+                    Image(
+                        entornoActual.imagen!!, "Imagen original", contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                    )
+                } else TableroPuzzle(
                     tablero = partida.tablero,
                     alMover = vm::mover,
                     imagen = entornoActual.imagen,
@@ -188,6 +202,9 @@ fun PantallaPartida(
             }
             LinearProgressIndicator(progress = { partida.progreso }, modifier = Modifier.fillMaxWidth())
         }
+        entornoActual.imagen?.let { imagen ->
+            VistaPrevia(imagen, alPresionar = { verOriginal = it })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Herramienta(
                 "?", "Pista", "${Pistas.MAXIMO - partida.pistas} · −$porPista pts",
@@ -200,11 +217,16 @@ fun PantallaPartida(
         }
     }
 
-    if (partida.enPausa && final == null) {
+    if (verTutorial) {
+        Dialog(onDismissRequest = { verTutorial = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            PantallaComoSeJuega(alEntendido = { verTutorial = false })
+        }
+    } else if (partida.enPausa && final == null) {
         ModalPausa(
             resumen = "${formatoReloj(estado.segundosVisibles)} · ${partida.movimientos} movimientos",
             alContinuar = vm::reanudar,
             alReiniciar = entorno::reiniciar,
+            alComoSeJuega = { verTutorial = true },
             alSalir = {
                 entorno.guardar(vm.partidaActual())
                 alInicio()
@@ -304,7 +326,39 @@ fun RowScope.Herramienta(
 }
 
 @Composable
-private fun ModalPausa(resumen: String, alContinuar: () -> Unit, alReiniciar: () -> Unit, alSalir: () -> Unit) {
+private fun VistaPrevia(imagen: ImageBitmap, alPresionar: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    alPresionar(true)
+                    tryAwaitRelease()
+                    alPresionar(false)
+                })
+            }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Image(imagen, null, contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
+        Column {
+            Text("Imagen original", fontWeight = FontWeight.Bold)
+            Text("Mantén presionado para verla completa", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ModalPausa(
+    resumen: String,
+    alContinuar: () -> Unit,
+    alReiniciar: () -> Unit,
+    alComoSeJuega: () -> Unit,
+    alSalir: () -> Unit
+) {
     Dialog(onDismissRequest = alContinuar) {
         Column(
             Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(24.dp),
@@ -315,6 +369,7 @@ private fun ModalPausa(resumen: String, alContinuar: () -> Unit, alReiniciar: ()
             Text(resumen, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BotonPrincipal("▶  Continuar", habilitado = true, alPulsar = alContinuar)
             BotonSecundario("↻  Reiniciar puzzle", alReiniciar)
+            BotonSecundario("?  Cómo se juega", alComoSeJuega)
             TextButton(onClick = alSalir) { Text("Salir al inicio") }
         }
     }
