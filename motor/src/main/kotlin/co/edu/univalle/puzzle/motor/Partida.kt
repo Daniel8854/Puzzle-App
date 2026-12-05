@@ -61,6 +61,10 @@ data class Partida(
         return if (nuevo.estaResuelto()) movida.terminar(FinPartida.COMPLETADA, movida.tiempoMs(ahoraMs)) else movida
     }
 
+    val puedePedirPista: Boolean get() = !terminada && !enPausa && pistas < Pistas.MAXIMO
+
+    fun usarPista(): Partida = if (puedePedirPista) copy(pistas = pistas + 1) else this
+
     fun rendirse(ahoraMs: Long): Partida {
         val vigente = revisarTiempo(ahoraMs)
         return if (vigente.terminada) vigente else vigente.terminar(FinPartida.RENDIDA, vigente.tiempoMs(ahoraMs))

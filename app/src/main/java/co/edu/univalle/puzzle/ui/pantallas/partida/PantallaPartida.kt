@@ -47,6 +47,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.motor.FinPartida
+import co.edu.univalle.puzzle.motor.Pistas
+import co.edu.univalle.puzzle.motor.Puntaje
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.BotonSecundario
 import co.edu.univalle.puzzle.ui.juego.PartidaViewModel
@@ -56,6 +58,7 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.dificultadDe
 
 private val Verde = Color(0xFF3CC29A)
+private val NaranjaPista = Color(0xFFF2A93B)
 
 @Composable
 fun PantallaPartida(
@@ -94,11 +97,13 @@ fun PantallaPartida(
             tablero = inicio.mezclado.tablero,
             limiteMs = modoJuego.limiteMs(nivel),
             alTerminar = entorno::terminar,
-            restaurada = inicio.restaurada
+            restaurada = inicio.restaurada,
+            mezclado = inicio.mezclado
         )
     )
     val estado by vm.estado.collectAsStateWithLifecycle()
     val partida = estado.partida
+    val porPista = Puntaje.coeficientes(nivel.tamano).porPista
 
     val pausarYGuardar = {
         vm.pausar()
@@ -163,9 +168,18 @@ fun PantallaPartida(
                     alMover = vm::mover,
                     imagen = entornoActual.imagen,
                     bloqueado = partida.terminada,
+                    pista = estado.pista,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+        if (estado.pista != null) {
+            Text(
+                "Pista: mueve esta pieza (−${porPista} pts)",
+                color = NaranjaPista,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NaranjaPista.copy(alpha = 0.12f)).padding(12.dp)
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
@@ -175,6 +189,12 @@ fun PantallaPartida(
             LinearProgressIndicator(progress = { partida.progreso }, modifier = Modifier.fillMaxWidth())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Herramienta(
+                "?", "Pista", "${Pistas.MAXIMO - partida.pistas} · −$porPista pts",
+                habilitada = partida.puedePedirPista && estado.pista == null,
+                colorIcono = NaranjaPista.copy(alpha = 0.25f),
+                alTocar = vm::pedirPista
+            )
             Herramienta("↻", "Reiniciar", "Mezclar de nuevo", habilitada = !partida.terminada, alTocar = entorno::reiniciar)
             Herramienta("⚑", "Abandonar", "Sin resultado", habilitada = !partida.terminada) { confirmarAbandono = true }
         }

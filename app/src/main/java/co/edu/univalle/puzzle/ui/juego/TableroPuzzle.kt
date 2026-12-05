@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,6 @@ fun Tablero.piezaParaDeslizar(direccion: Direccion): Int? {
     return if (f in 0 until tamano && c in 0 until tamano) indiceDe(f, c) else null
 }
 
-// alMover entrega la posición tocada; si es legal lo decide Tablero.mover.
 @Composable
 fun TableroPuzzle(
     tablero: Tablero,
@@ -61,7 +61,8 @@ fun TableroPuzzle(
     modifier: Modifier = Modifier,
     imagen: ImageBitmap? = null,
     mostrarNumeros: Boolean = imagen == null,
-    bloqueado: Boolean = false
+    bloqueado: Boolean = false,
+    pista: Int? = null
 ) {
     val tableroActual by rememberUpdatedState(tablero)
     val moverActual by rememberUpdatedState(alMover)
@@ -127,6 +128,7 @@ fun TableroPuzzle(
                         tamano = n,
                         imagen = imagen,
                         mostrarNumero = mostrarNumeros,
+                        resaltada = posicion == pista,
                         modifier = Modifier.offset { desplazamiento }.size(ladoPiezaDp).padding(1.5.dp)
                     )
                 }
@@ -135,11 +137,14 @@ fun TableroPuzzle(
     }
 }
 
+private val NaranjaPista = Color(0xFFF2A93B)
+
 @Composable
-private fun Pieza(pieza: Int, tamano: Int, imagen: ImageBitmap?, mostrarNumero: Boolean, modifier: Modifier) {
+private fun Pieza(pieza: Int, tamano: Int, imagen: ImageBitmap?, mostrarNumero: Boolean, resaltada: Boolean, modifier: Modifier) {
     Box(
         modifier
             .clip(RoundedCornerShape(6.dp))
+            .then(if (resaltada) Modifier.border(3.dp, NaranjaPista, RoundedCornerShape(6.dp)) else Modifier)
             .background(if (imagen == null) MaterialTheme.colorScheme.primary else Color.Transparent),
         contentAlignment = Alignment.Center
     ) {

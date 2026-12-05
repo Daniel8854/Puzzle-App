@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import co.edu.univalle.puzzle.motor.Mezclado
 import co.edu.univalle.puzzle.motor.Partida
+import co.edu.univalle.puzzle.motor.Pistas
 import co.edu.univalle.puzzle.motor.ResultadoPartida
 import co.edu.univalle.puzzle.motor.Tablero
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +20,8 @@ import kotlinx.coroutines.launch
 
 data class EstadoPartida(
     val partida: Partida,
-    val segundosVisibles: Long
+    val segundosVisibles: Long,
+    val pista: Int? = null
 )
 
 class PartidaViewModel(
@@ -27,7 +30,8 @@ class PartidaViewModel(
     private val reloj: () -> Long = System::currentTimeMillis,
     private val alTerminar: (ResultadoPartida) -> Unit = {},
     escopoReloj: CoroutineScope? = null,
-    restaurada: Partida? = null
+    restaurada: Partida? = null,
+    private val mezclado: Mezclado? = null
 ) : ViewModel() {
     private val _estado = MutableStateFlow(
         armar(restaurada?.reanudar(reloj()) ?: Partida.nueva(tablero, reloj(), limiteMs))
@@ -46,6 +50,15 @@ class PartidaViewModel(
     }
 
     fun mover(posicion: Int) = actualizar(_estado.value.partida.mover(posicion, reloj()))
+
+    fun pedirPista() {
+        val actual = _estado.value
+        val mezcla = mezclado ?: return
+        if (!actual.partida.puedePedirPista || actual.pista != null) return
+        val posicion = runCatching { Pistas.siguiente(mezcla, actual.partida.registro) }.getOrNull() ?: return
+        _estado.value = armar(actual.partida.usarPista()).copy(pista = posicion)
+    }
+
     fun pausar() = actualizar(_estado.value.partida.pausar(reloj()))
     fun reanudar() = actualizar(_estado.value.partida.reanudar(reloj()))
 
@@ -54,7 +67,9 @@ class PartidaViewModel(
     fun partidaActual(): Partida = _estado.value.partida
 
     private fun actualizar(partida: Partida) {
-        _estado.value = armar(partida)
+        val anterior = _estado.value
+        val pista = anterior.pista.takeIf { partida.movimientos == anterior.partida.movimientos && !partida.terminada }
+        _estado.value = armar(partida).copy(pista = pista)
         val resultado = partida.resultado
         if (resultado != null && !avisado) {
             avisado = true
@@ -73,9 +88,10 @@ class PartidaViewModel(
             tablero: Tablero,
             limiteMs: Long?,
             alTerminar: (ResultadoPartida) -> Unit = {},
-            restaurada: Partida? = null
+            restaurada: Partida? = null,
+            mezclado: Mezclado? = null
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PartidaViewModel(tablero, limiteMs, alTerminar = alTerminar, restaurada = restaurada) }
+            initializer { PartidaViewModel(tablero, limiteMs, alTerminar = alTerminar, restaurada = restaurada, mezclado = mezclado) }
         }
     }
 }
