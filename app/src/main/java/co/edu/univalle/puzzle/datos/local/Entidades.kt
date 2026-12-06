@@ -21,7 +21,8 @@ data class ResultadoLocal(
     @ColumnInfo(defaultValue = "") val imagenId: String = "",
     @ColumnInfo(defaultValue = "0") val puntos: Int = 0,
     @ColumnInfo(defaultValue = "0") val pistas: Int = 0,
-    @ColumnInfo(defaultValue = "0") val fotoPropia: Boolean = false
+    @ColumnInfo(defaultValue = "0") val fotoPropia: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0
 )
 
 data class RecordDificultad(val dificultad: Int, val puntos: Int)
