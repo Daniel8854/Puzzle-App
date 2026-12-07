@@ -33,7 +33,8 @@ service cloud.firestore {
         // a su nombre en «codigos/{codigo}».
         || (!('codigo' in resource.data) && soloCambia(['codigo'])
             && getAfter(docEn('codigos/' + request.resource.data.codigo)).data.uid == uid));
-      allow delete: if false;
+      // Eliminar cuenta (T-20, RF-07): solo el dueño borra su perfil.
+      allow delete: if esYo(uid);
 
       // Datos privados: correo, consentimiento del aviso y preferencias.
       match /privado/{privado} {
@@ -55,7 +56,9 @@ service cloud.firestore {
           && request.resource.data.avatar is int
           && request.resource.data.desde == request.time
           && solicitudAceptada();
-        allow update, delete: if false;
+        allow update: if false;
+        // Al eliminar su cuenta (T-20) cada uno borra la amistad en su lista y en la del otro.
+        allow delete: if conSesion() && request.auth.uid in [uid, amigo];
       }
     }
 
@@ -80,7 +83,9 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && !('codigo' in get(docEn('usuarios/' + request.auth.uid)).data)
         && getAfter(docEn('usuarios/' + request.auth.uid)).data.codigo == codigo;
-      allow update, delete: if false;
+      allow update: if false;
+      // El dueño libera su código al eliminar su cuenta (T-20).
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
     }
 
     // Solicitudes de amistad (T-52, T-53). El id es «deUid_paraUid».
@@ -101,7 +106,9 @@ service cloud.firestore {
           && request.resource.data.estado in ['aceptada', 'rechazada'])
         || (resource.data.de == request.auth.uid && resource.data.estado == 'rechazada'
           && request.resource.data.estado == 'pendiente'));
-      allow delete: if false;
+      // Al eliminar su cuenta (T-20) borra las solicitudes que envió o recibió.
+      allow delete: if conSesion()
+        && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
     }
 
     // Duelos (T-75). Estados: esperando → sala → en_curso → finalizado, o cancelado.
@@ -121,7 +128,9 @@ service cloud.firestore {
         return request.time > resource.data.actualizadoEn + espera;
       }
 
-      allow read: if conSesion() && request.auth.uid in jugadores();
+      // Con dos igualdades (y no «in») Firestore puede revisar las consultas por retador o retado.
+      allow read: if conSesion()
+        && (resource.data.retador == request.auth.uid || resource.data.retado == request.auth.uid);
 
       // Crear el desafío: solo a un amigo, con la dificultad y la semilla de la mezcla (RF-25).
       allow create: if conSesion()

@@ -15,7 +15,13 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -34,20 +40,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.datos.local.Opcion
 
-/**
- * Pantalla 22 · Configuración (T-61). [extraCuenta] y [pie] los usa T-20 para «Eliminar cuenta» y
- * «Cerrar sesión».
- */
+/** Pantalla 22 · Configuración (T-61), con «Eliminar cuenta» y «Cerrar sesión» (T-20). */
 @Composable
 fun PantallaConfiguracion(
     alVolver: () -> Unit,
     alVerPrivacidad: () -> Unit,
     alVerComoSeJuega: () -> Unit,
-    extraCuenta: @Composable ColumnScope.() -> Unit = {},
-    pie: @Composable ColumnScope.() -> Unit = {},
-    vm: ConfiguracionViewModel = viewModel(factory = ConfiguracionViewModel.fabrica(LocalContext.current))
+    alEliminarCuenta: () -> Unit = {},
+    alSalir: () -> Unit = {},
+    vm: ConfiguracionViewModel = viewModel(factory = ConfiguracionViewModel.fabrica(LocalContext.current)),
+    cuentaVm: CuentaViewModel = viewModel(factory = CuentaViewModel.fabrica(LocalContext.current))
 ) {
     val e by vm.estado.collectAsStateWithLifecycle()
+    val cuenta by cuentaVm.estado.collectAsStateWithLifecycle()
+    LaunchedEffect(cuenta.salir) { if (cuenta.salir) { cuentaVm.salidaHecha(); alSalir() } }
     val p = e.preferencias
     Column(
         Modifier
@@ -85,16 +91,38 @@ fun PantallaConfiguracion(
         Seccion("CUENTA") {
             Enlace("Aviso de privacidad", alVerPrivacidad)
             Enlace("Cómo se juega", alVerComoSeJuega)
-            extraCuenta()
+            // T-20: solo con cuenta.
+            if (!e.esInvitado) Enlace("Eliminar cuenta", alEliminarCuenta, MaterialTheme.colorScheme.error)
         }
 
-        pie()
+        if (e.esInvitado) {
+            OutlinedButton(onClick = alSalir, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Crear cuenta o iniciar sesión")
+            }
+        } else {
+            OutlinedButton(
+                onClick = cuentaVm::pedirCierre,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text("Cerrar sesión") }
+        }
         Text(
             "Puzzle v1.0 · Hecho en Cali",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    if (cuenta.confirmarCierre) {
+        AlertDialog(
+            onDismissRequest = cuentaVm::cancelarCierre,
+            title = { Text("¿Cerrar sesión?") },
+            text = { Text("Tus partidas guardadas en este teléfono seguirán aquí cuando vuelvas a entrar.") },
+            confirmButton = { TextButton(onClick = cuentaVm::cerrarSesion) { Text("Cerrar sesión") } },
+            dismissButton = { TextButton(onClick = cuentaVm::cancelarCierre) { Text("Cancelar") } }
         )
     }
 }
