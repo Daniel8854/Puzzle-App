@@ -1,7 +1,7 @@
 package co.edu.univalle.puzzle.ui.pantallas.modos
 
 import android.content.Context
-import co.edu.univalle.puzzle.datos.ranking.RankingNube
+import co.edu.univalle.puzzle.datos.ranking.SincronizadorResultados
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
@@ -60,8 +60,7 @@ fun registroResultados(context: Context): RegistroResultados {
     val app = context.applicationContext
     val progreso = RepositorioProgreso(app)
     return RegistroResultados { modo, dificultad, imagenId, semilla, resultado ->
-        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla) { fila ->
-            RankingNube.enSegundoPlano(app, fila)
-        }
+        // Queda pendiente en el teléfono y se sube ahora o al volver la conexión (T-35).
+        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla) { SincronizadorResultados.pedir(app) }
     }
 }
