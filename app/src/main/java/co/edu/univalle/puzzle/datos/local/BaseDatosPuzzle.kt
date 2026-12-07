@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ResultadoLocal::class, PartidaGuardada::class, ImagenDescargada::class, FotoPropia::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
     // Cada versión nueva agrega columnas con valor por defecto: Room migra sola sin borrar datos.
     autoMigrations = [
@@ -16,7 +16,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6)
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7)
     ]
 )
 abstract class BaseDatosPuzzle : RoomDatabase() {

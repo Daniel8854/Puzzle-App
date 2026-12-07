@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import co.edu.univalle.puzzle.datos.local.BaseDatosPuzzle
 import co.edu.univalle.puzzle.datos.local.FotoPropia
+import co.edu.univalle.puzzle.datos.local.JugadaFoto
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.progreso.PREFIJO_FOTO
 import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
@@ -48,6 +49,10 @@ class RepositorioFotos(context: Context) : AlmacenFotos {
     private val dao = BaseDatosPuzzle.obtener(app).fotos()
 
     fun deLaCuenta(cuentaId: String = SesionLocal.cuentaId.value): Flow<List<FotoPropia>> = dao.deCuenta(cuentaId)
+
+    /** Cómo le ha ido a cada foto en sus partidas (T-49). */
+    fun jugadas(): Flow<List<JugadaFoto>> =
+        BaseDatosPuzzle.obtener(app).resultados().jugadasConFotos(SesionLocal.cuentaId.value)
 
     override suspend fun porId(id: Long): FotoPropia? = dao.porId(id, SesionLocal.cuentaId.value)
 

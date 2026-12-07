@@ -173,7 +173,9 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         composable(Rutas.MIS_FOTOS) {
             PantallaMisFotos(
                 alAgregarFoto = { nav.navigate(Rutas.PERMISO_FOTOS) },
-                alVolver = volver
+                alVolver = volver,
+                alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId)) },
+                alNavegar = { ruta -> nav.navigate(ruta) { launchSingleTop = true } }
             )
         }
         composable(Rutas.PERMISO_FOTOS) {

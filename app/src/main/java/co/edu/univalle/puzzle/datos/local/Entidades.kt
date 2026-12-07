@@ -29,6 +29,9 @@ data class ResultadoLocal(
     @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0
 )
 
+/** Cómo le ha ido a una foto propia: si se completó y el mejor tiempo (T-49). */
+data class JugadaFoto(val imagenId: String, val completada: Boolean, val mejorMs: Long?)
+
 /** Mejor puntaje de una dificultad (T-32). */
 data class RecordDificultad(val dificultad: Int, val puntos: Int)
 
@@ -100,5 +103,7 @@ data class FotoPropia(
     @ColumnInfo(defaultValue = "") val nombre: String = "",
     @ColumnInfo(defaultValue = "clasico") val modo: String = "clasico",
     /** Ya se creó el puzzle con nombre y aparece en Mis fotos (T-48). */
-    @ColumnInfo(defaultValue = "0") val guardado: Boolean = false
+    @ColumnInfo(defaultValue = "0") val guardado: Boolean = false,
+    /** Marcado como favorito: sale en la pestaña Favoritos (T-49). */
+    @ColumnInfo(defaultValue = "0") val favorito: Boolean = false
 )
