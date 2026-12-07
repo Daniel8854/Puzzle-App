@@ -282,6 +282,9 @@ service cloud.firestore {
         // Se jugó antes de subirla y en el mes de su temporada.
         && p.jugadaEn is int && timestamp.value(p.jugadaEn) <= request.time
         && p.temporada == mesColombia(timestamp.value(p.jugadaEn))
+        // T-56 (RF-44): la temporada cierra el último día del mes a medianoche de Colombia; una
+        // partida sin conexión que se sube después ya no suma (SRS 3.2.6).
+        && p.temporada == mesColombia(request.time)
         && p.subidaEn == request.time;
     }
 
@@ -327,6 +330,8 @@ service cloud.firestore {
         return t.keys().hasOnly(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
           && t.keys().hasAll(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
           && t.uid == jugador && t.origen is string
+          // T-56: solo se suma a la temporada abierta; las anteriores quedan archivadas tal cual.
+          && temporada == mesColombia(request.time)
           // Con el mismo total queda arriba quien lo alcanzó primero (SRS 3.2.6).
           && t.alcanzadoEn == request.time
           && (sumaPartida(t) || sumaDuelo(t));

@@ -1,23 +1,23 @@
 package co.edu.univalle.puzzle.datos.ranking
 
-import co.edu.univalle.puzzle.datos.local.ResultadoLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.TrofeosDuelo
 import co.edu.univalle.puzzle.dominio.partidas.PartidaNube
-import co.edu.univalle.puzzle.dominio.partidas.Validacion
-import co.edu.univalle.puzzle.dominio.partidas.ValidacionPartida
+import co.edu.univalle.puzzle.dominio.ranking.Clasificacion
+import co.edu.univalle.puzzle.dominio.ranking.FilaRanking
+import co.edu.univalle.puzzle.dominio.ranking.Posicion
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
 import co.edu.univalle.puzzle.dominio.ranking.TotalTemporada
-import android.content.Context
 import com.google.firebase.firestore.DocumentSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -27,15 +27,8 @@ import kotlinx.coroutines.tasks.await
 class RankingNube {
 
     companion object {
-        /** Las subidas siguen aunque se cierre la pantalla; si fallan se reintentan al sincronizar (T-35). */
+        /** Los trofeos se suman aunque se cierre la pantalla. */
         private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-        /** Sube la partida recién guardada si es de una cuenta, cuenta para el ranking y hay Firebase. */
-        fun enSegundoPlano(context: Context, fila: ResultadoLocal) {
-            if (!Nube.disponible(context)) return
-            val p = RankingNube().preparar(Nube.uid?.takeIf { it == fila.cuentaId }, fila) ?: return
-            escopo.launch { runCatching { RankingNube().subir(p) } }
-        }
 
         fun trofeosEnSegundoPlano(dueloId: String, uid: String) {
             escopo.launch { runCatching { RankingNube().sumarTrofeos(dueloId, uid) } }
@@ -45,15 +38,6 @@ class RankingNube {
 
     private fun totalDe(temporada: String, uid: String) =
         db.collection(Colecciones.TEMPORADAS).document(temporada).collection(Colecciones.JUGADORES).document(uid)
-
-    /** Valida una partida guardada en el teléfono; null si no cuenta para el ranking o no cuadra. */
-    fun preparar(uid: String?, fila: ResultadoLocal): PartidaNube? {
-        val v = ValidacionPartida.validar(
-            uid, fila.modo, fila.dificultad, fila.imagenId, fila.completada, fila.semilla, fila.registro,
-            fila.movimientos, fila.tiempoMs, fila.pistas, fila.fechaMs
-        )
-        return (v as? Validacion.Lista)?.partida
-    }
 
     /** Sube la partida y suma sus puntos a su temporada. Si ya estaba subida, no hace nada. */
     suspend fun subir(p: PartidaNube) {
@@ -89,6 +73,27 @@ class RankingNube {
             tx.set(total, campos(uid, nuevo, TotalTemporada.origenDuelo(dueloId)))
             tx.set(marca, mapOf("uid" to uid))
         }.await()
+    }
+
+    /**
+     * Tabla de una temporada ordenada como pide SRS 3.2.6: por puntos (Global) o por trofeos (Duelos
+     * VS) y, con el mismo total, quien llegó primero. Con [Temporada.anterior] se lee la archivada (T-56).
+     */
+    suspend fun tabla(temporada: String, porTrofeos: Boolean, limite: Long = 100): List<Posicion> {
+        val campo = if (porTrofeos) "trofeos" else "puntos"
+        val filas = db.collection(Colecciones.TEMPORADAS).document(temporada).collection(Colecciones.JUGADORES)
+            .orderBy(campo, Query.Direction.DESCENDING)
+            .orderBy("alcanzadoEn", Query.Direction.ASCENDING)
+            .limit(limite)
+            .get().await().documents
+            .map { d ->
+                FilaRanking(
+                    d.getString("uid") ?: d.id,
+                    d.getLong(campo)?.toInt() ?: 0,
+                    d.getTimestamp("alcanzadoEn")?.toDate()?.time ?: 0
+                )
+            }
+        return Clasificacion.ordenar(filas)
     }
 
     private fun leer(d: DocumentSnapshot) = TotalTemporada(
