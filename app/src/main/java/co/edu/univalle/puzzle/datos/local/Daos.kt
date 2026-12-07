@@ -16,6 +16,13 @@ interface ResultadoDao {
     @Query("SELECT * FROM resultados WHERE cuentaId = :cuentaId ORDER BY fechaMs DESC")
     fun deCuenta(cuentaId: String): Flow<List<ResultadoLocal>>
 
+    /** Partidas sin subir de la cuenta, de la más antigua a la más reciente (T-35). */
+    @Query("SELECT * FROM resultados WHERE cuentaId = :cuentaId AND nube = 0 ORDER BY fechaMs")
+    suspend fun pendientes(cuentaId: String): List<ResultadoLocal>
+
+    @Query("UPDATE resultados SET nube = :estado WHERE id = :id")
+    suspend fun marcarNube(id: Long, estado: Int)
+
     @Query("SELECT COUNT(*) FROM resultados WHERE cuentaId = :cuentaId AND completada = 1")
     suspend fun completadas(cuentaId: String): Int
 

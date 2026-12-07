@@ -1,17 +1,13 @@
 package co.edu.univalle.puzzle.datos.ranking
 
-import co.edu.univalle.puzzle.datos.local.ResultadoLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.TrofeosDuelo
 import co.edu.univalle.puzzle.dominio.partidas.PartidaNube
-import co.edu.univalle.puzzle.dominio.partidas.Validacion
-import co.edu.univalle.puzzle.dominio.partidas.ValidacionPartida
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
 import co.edu.univalle.puzzle.dominio.ranking.TotalTemporada
-import android.content.Context
 import com.google.firebase.firestore.DocumentSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,15 +23,8 @@ import kotlinx.coroutines.tasks.await
 class RankingNube {
 
     companion object {
-        /** Las subidas siguen aunque se cierre la pantalla; si fallan se reintentan al sincronizar (T-35). */
+        /** Los trofeos se suman aunque se cierre la pantalla. */
         private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-        /** Sube la partida recién guardada si es de una cuenta, cuenta para el ranking y hay Firebase. */
-        fun enSegundoPlano(context: Context, fila: ResultadoLocal) {
-            if (!Nube.disponible(context)) return
-            val p = RankingNube().preparar(Nube.uid?.takeIf { it == fila.cuentaId }, fila) ?: return
-            escopo.launch { runCatching { RankingNube().subir(p) } }
-        }
 
         fun trofeosEnSegundoPlano(dueloId: String, uid: String) {
             escopo.launch { runCatching { RankingNube().sumarTrofeos(dueloId, uid) } }
@@ -45,15 +34,6 @@ class RankingNube {
 
     private fun totalDe(temporada: String, uid: String) =
         db.collection(Colecciones.TEMPORADAS).document(temporada).collection(Colecciones.JUGADORES).document(uid)
-
-    /** Valida una partida guardada en el teléfono; null si no cuenta para el ranking o no cuadra. */
-    fun preparar(uid: String?, fila: ResultadoLocal): PartidaNube? {
-        val v = ValidacionPartida.validar(
-            uid, fila.modo, fila.dificultad, fila.imagenId, fila.completada, fila.semilla, fila.registro,
-            fila.movimientos, fila.tiempoMs, fila.pistas, fila.fechaMs
-        )
-        return (v as? Validacion.Lista)?.partida
-    }
 
     /** Sube la partida y suma sus puntos a su temporada. Si ya estaba subida, no hace nada. */
     suspend fun subir(p: PartidaNube) {
