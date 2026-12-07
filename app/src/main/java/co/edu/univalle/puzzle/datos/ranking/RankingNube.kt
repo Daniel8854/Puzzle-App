@@ -6,7 +6,9 @@ import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.TrofeosDuelo
 import co.edu.univalle.puzzle.dominio.partidas.PartidaNube
-
+import co.edu.univalle.puzzle.dominio.ranking.Clasificacion
+import co.edu.univalle.puzzle.dominio.ranking.FilaRanking
+import co.edu.univalle.puzzle.dominio.ranking.Posicion
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
 import co.edu.univalle.puzzle.dominio.ranking.TotalTemporada
 import com.google.firebase.firestore.DocumentSnapshot

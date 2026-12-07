@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import co.edu.univalle.puzzle.dominio.progreso.Racha
 import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.ui.juego.formatoPuntos
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
@@ -87,6 +88,7 @@ private fun ContenidoInicio(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Saludo(estado.nombre)
+            ChipRacha(estado.racha)
             estado.enCurso?.let { TarjetaContinuar(it, alContinuar) }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -171,6 +173,21 @@ private fun Saludo(nombre: String) {
     }
 }
 
+/** Racha de días seguidos (T-33, RF-22): se ve debajo del saludo. */
+@Composable
+private fun ChipRacha(dias: Int) {
+    Text(
+        Racha.texto(dias),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = if (dias > 0) FontWeight.Bold else FontWeight.Normal,
+        color = if (dias > 0) Color(0xFFB85C00) else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (dias > 0) Naranja.copy(alpha = 0.18f) else Color.White)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
 @Composable
 private fun Titulo(texto: String, modifier: Modifier = Modifier) {
     Text(texto, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = modifier)
@@ -241,5 +258,5 @@ fun BarraInferior(actual: String, alNavegar: (String) -> Unit) {
 @Preview(showBackground = true, widthDp = 360, heightDp = 800, name = "03 · Inicio")
 @Composable
 private fun VistaPreviaInicio() {
-    PuzzleTheme { ContenidoInicio(EstadoInicio(nombre = "Jugador", completadas = 24), {}, {}, {}) }
+    PuzzleTheme { ContenidoInicio(EstadoInicio(nombre = "Jugador", completadas = 24, racha = 3), {}, {}, {}) }
 }

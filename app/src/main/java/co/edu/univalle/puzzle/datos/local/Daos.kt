@@ -29,6 +29,10 @@ interface ResultadoDao {
     @Query("SELECT COUNT(*) FROM resultados WHERE cuentaId = :cuentaId AND completada = 1")
     fun completadasFlujo(cuentaId: String): Flow<Int>
 
+    /** Fecha de cada partida completada, para la racha de días (T-33). */
+    @Query("SELECT fechaMs FROM resultados WHERE cuentaId = :cuentaId AND completada = 1 ORDER BY fechaMs DESC")
+    fun fechasCompletadas(cuentaId: String): Flow<List<Long>>
+
     /** Imágenes jugadas, de la más reciente a la más antigua (T-30). */
     @Query("SELECT imagenId FROM resultados WHERE cuentaId = :cuentaId AND imagenId != '' ORDER BY fechaMs DESC LIMIT :limite")
     suspend fun imagenesRecientes(cuentaId: String, limite: Int): List<String>

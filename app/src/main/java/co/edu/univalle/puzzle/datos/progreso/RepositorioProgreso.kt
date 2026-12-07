@@ -5,6 +5,7 @@ import co.edu.univalle.puzzle.datos.local.BaseDatosPuzzle
 import co.edu.univalle.puzzle.datos.local.PartidaGuardada
 import co.edu.univalle.puzzle.datos.local.ResultadoLocal
 import co.edu.univalle.puzzle.datos.local.SesionLocal
+import co.edu.univalle.puzzle.dominio.progreso.Racha
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.Puntaje
 import co.edu.univalle.puzzle.motor.RegistroMovimientos
@@ -73,6 +74,10 @@ class RepositorioProgreso(context: Context) {
     suspend fun completadas(): Int = bd.resultados().completadas(SesionLocal.cuentaId.value)
 
     fun completadasFlujo(): Flow<Int> = bd.resultados().completadasFlujo(SesionLocal.cuentaId.value)
+
+    /** Días seguidos con partidas completadas, en hora de Colombia (T-33, RF-22). */
+    fun rachaFlujo(ahoraMs: () -> Long = System::currentTimeMillis): Flow<Int> =
+        bd.resultados().fechasCompletadas(SesionLocal.cuentaId.value).map { Racha.dias(it, ahoraMs()) }
 
     /** Mejor puntaje por tamaño de tablero (3, 4 o 5), para «Tu progreso» en Inicio. */
     fun recordsFlujo(): Flow<Map<Int, Int>> =

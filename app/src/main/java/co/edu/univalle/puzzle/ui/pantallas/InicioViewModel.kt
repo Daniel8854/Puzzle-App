@@ -15,6 +15,7 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,9 @@ data class EstadoInicio(
     val nombre: String = "Jugador",
     val dificultad: Dificultad = Dificultad.FACIL,
     val completadas: Int = 0,
+    /** Días seguidos jugando (T-33, RF-22). */
+    val racha: Int = 0,
+    /** Mejor puntaje por tamaño de tablero (T-32). */
     val records: Map<Int, Int> = emptyMap(),
     val preparando: Boolean = false,
     val error: String? = null,
@@ -50,6 +54,10 @@ interface FuenteInicio {
 
     fun completadas(): Flow<Int>
 
+    /** Días seguidos con partidas completadas (T-33). */
+    fun racha(): Flow<Int> = flowOf(0)
+
+    /** Récord personal por tamaño de tablero (3, 4 o 5). */
     fun records(): Flow<Map<Int, Int>>
 
     fun enCurso(): Flow<PartidaEnCurso?>
@@ -73,6 +81,9 @@ class InicioViewModel(
         }
         viewModelScope.launch {
             fuente.completadas().collect { n -> _estado.update { it.copy(completadas = n) } }
+        }
+        viewModelScope.launch {
+            fuente.racha().collect { d -> _estado.update { it.copy(racha = d) } }
         }
         viewModelScope.launch {
             fuente.records().collect { r -> _estado.update { it.copy(records = r) } }
@@ -124,6 +135,8 @@ fun fuenteInicio(context: Context): FuenteInicio {
         }
 
         override fun completadas() = progreso.completadasFlujo()
+
+        override fun racha() = progreso.rachaFlujo()
 
         override fun records() = progreso.recordsFlujo()
 

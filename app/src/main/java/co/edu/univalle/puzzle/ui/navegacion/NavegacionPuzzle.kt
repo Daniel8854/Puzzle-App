@@ -29,6 +29,9 @@ import co.edu.univalle.puzzle.ui.acceso.RecuperarViewModel
 import co.edu.univalle.puzzle.ui.acceso.PantallaRegistro
 import co.edu.univalle.puzzle.ui.acceso.RegistroViewModel
 import co.edu.univalle.puzzle.ui.privacidad.PantallaAvisoPrivacidad
+import co.edu.univalle.puzzle.ui.bienvenida.DestinoInicial
+import co.edu.univalle.puzzle.ui.bienvenida.PantallaBienvenida
+import co.edu.univalle.puzzle.ui.bienvenida.PantallaSplash
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -81,7 +84,20 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
     }
 
-    NavHost(navController = nav, startDestination = Rutas.LOGIN) {
+    NavHost(navController = nav, startDestination = Rutas.SPLASH) {
+
+        // ---------- Primer uso (T-21, RF-06): splash y, solo la primera vez, la bienvenida ----------
+        composable(Rutas.SPLASH) {
+            PantallaSplash { destino ->
+                val ruta = if (destino == DestinoInicial.BIENVENIDA) Rutas.BIENVENIDA else Rutas.LOGIN
+                nav.navigate(ruta) { popUpTo(Rutas.SPLASH) { inclusive = true } }
+            }
+        }
+        composable(Rutas.BIENVENIDA) {
+            PantallaBienvenida(alTerminar = {
+                nav.navigate(Rutas.LOGIN) { popUpTo(Rutas.BIENVENIDA) { inclusive = true } }
+            })
+        }
 
         // ---------- Acceso: pantallas de T-19 y T-65 con Firebase (T-15) ----------
         composable(Rutas.LOGIN) {
