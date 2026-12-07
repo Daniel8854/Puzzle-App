@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.Pistas
 import co.edu.univalle.puzzle.motor.Puntaje
@@ -65,6 +66,15 @@ private val NaranjaPista = Color(0xFFF2A93B)
 private val Rojo = Color(0xFFE8637A)
 private const val SEGUNDOS_URGENTES = 10L
 
+/**
+ * Pantalla 05 · Partida y 13 · Pausa. Tablero con la imagen elegida, reloj, movimientos y progreso
+ * (T-73); pausa, reiniciar, abandonar y guardado para continuar después (T-26); pistas (T-27);
+ * vista previa y «Cómo se juega» (T-28); «Tiempo agotado» de Contrarreloj (T-31). Al completarla
+ * muestra la pantalla 06 · Resultado con puntos y récord (T-32).
+ *
+ * Dos ViewModels: [PartidaViewModel] lleva el tablero y el reloj, y [EntornoPartidaViewModel]
+ * carga la imagen, decide con qué tablero se empieza y guarda la partida y el resultado.
+ */
 @Composable
 fun PantallaPartida(
     modo: String,
@@ -94,6 +104,7 @@ fun PantallaPartida(
 
     val inicio = entornoActual.inicio
     if (entornoActual.tutorial == true) {
+        // RF-18: antes de la primera partida; el reloj aún no empieza.
         PantallaComoSeJuega(alEntendido = entorno::cerrarTutorial, alVolver = alVolver, conCasilla = true)
         return
     }
@@ -101,6 +112,7 @@ fun PantallaPartida(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    // Al reiniciar cambia la ronda y se crea un tablero nuevo.
     val vm: PartidaViewModel = viewModel(
         key = "tablero-${inicio.ronda}",
         factory = PartidaViewModel.fabrica(
@@ -115,6 +127,7 @@ fun PantallaPartida(
     val partida = estado.partida
     val porPista = Puntaje.coeficientes(nivel.tamano).porPista
 
+    // RNF-11: al salir o mandar la app a segundo plano, la partida se pausa y se guarda.
     val pausarYGuardar = {
         vm.pausar()
         entorno.guardar(vm.partidaActual())
@@ -135,7 +148,8 @@ fun PantallaPartida(
             imagen = entornoActual.imagen,
             alSiguiente = entorno::siguiente,
             alRetar = alRetar,
-            alInicio = alInicio
+            alInicio = alInicio,
+            puedeRetar = !esFotoPropia(imagenId)
         )
         return
     }
@@ -172,6 +186,7 @@ fun PantallaPartida(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val contrarreloj = modoJuego == ModoJuego.CONTRARRELOJ
+            // RF-20: cuenta regresiva; en los últimos 10 segundos se pone roja.
             val urgente = contrarreloj && estado.segundosVisibles <= SEGUNDOS_URGENTES
             Dato(
                 formatoReloj(estado.segundosVisibles),
@@ -185,6 +200,7 @@ fun PantallaPartida(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(8.dp)
         ) {
             if (partida.enPausa) {
+                // RF-14: en pausa el tablero se oculta.
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
@@ -192,6 +208,7 @@ fun PantallaPartida(
                 ) { Text("Juego en pausa", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
             } else {
                 if (verOriginal && entornoActual.imagen != null) {
+                    // RF-16: mientras se mantiene presionada la vista previa; el reloj sigue.
                     Image(
                         entornoActual.imagen!!, "Imagen original", contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
@@ -207,6 +224,7 @@ fun PantallaPartida(
             }
         }
         if (estado.pista != null) {
+            // 05b · Pista: la pieza resaltada en naranja.
             Text(
                 "Pista: mueve esta pieza (−${porPista} pts)",
                 color = NaranjaPista,
@@ -305,6 +323,7 @@ private fun RowScope.Dato(valor: String, etiqueta: String, color: Color) {
     }
 }
 
+/** Botón de la fila de herramientas del Figma: icono, nombre y una línea de ayuda. */
 @Composable
 fun RowScope.Herramienta(
     icono: String,
@@ -333,6 +352,7 @@ fun RowScope.Herramienta(
     }
 }
 
+/** Vista previa (T-28, RF-16): al mantenerla presionada se ve la imagen completa en lugar del tablero. */
 @Composable
 private fun VistaPrevia(imagen: ImageBitmap, alPresionar: (Boolean) -> Unit) {
     Row(
@@ -359,6 +379,7 @@ private fun VistaPrevia(imagen: ImageBitmap, alPresionar: (Boolean) -> Unit) {
     }
 }
 
+/** 13 · Pausa: el reloj está detenido mientras se ve este cuadro (RF-14). */
 @Composable
 private fun ModalPausa(
     resumen: String,
@@ -383,6 +404,7 @@ private fun ModalPausa(
     }
 }
 
+/** Rendirse (RF-17): se ve la imagen resuelta y la partida queda sin completar (0 puntos). */
 @Composable
 private fun Solucion(imagen: ImageBitmap?, alReintentar: () -> Unit, alInicio: () -> Unit) {
     Dialog(onDismissRequest = {}) {

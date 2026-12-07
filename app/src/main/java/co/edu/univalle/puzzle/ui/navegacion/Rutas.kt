@@ -2,23 +2,29 @@ package co.edu.univalle.puzzle.ui.navegacion
 
 import android.net.Uri
 
+/** Rutas de navegación de la app: una por cada pantalla del Sprint 1. */
 object Rutas {
+    // Acceso
     const val LOGIN = "login"
     const val REGISTRO = "registro"
     const val RECUPERAR = "recuperar"
     const val PRIVACIDAD = "privacidad"
     const val COMPLETAR_PERFIL = "completar_perfil"
 
+    // Juego
     const val INICIO = "inicio"
     const val MODOS = "modos"
     const val COMO_SE_JUEGA = "como_se_juega"
     const val PARTIDA = "partida/{modo}/{dificultad}/{imagenId}?continuar={continuar}"
 
+    // Fotos
     const val MIS_FOTOS = "mis_fotos"
     const val PERMISO_FOTOS = "permiso_fotos"
     const val NUEVA_FOTO = "nueva_foto"
     const val RECORTAR = "recortar/{fotoId}"
+    const val NUEVO_PUZZLE = "nuevo_puzzle/{fotoId}"
 
+    // Amigos y secciones en línea
     const val AMIGOS = "amigos"
     const val MIS_AMIGOS = "mis_amigos"
     const val DUELO = "duelo"
@@ -30,4 +36,6 @@ object Rutas {
         "partida/$modo/$dificultad/${Uri.encode(imagenId)}?continuar=$continuar"
 
     fun recortar(fotoId: Long) = "recortar/$fotoId"
+
+    fun nuevoPuzzle(fotoId: Long) = "nuevo_puzzle/$fotoId"
 }

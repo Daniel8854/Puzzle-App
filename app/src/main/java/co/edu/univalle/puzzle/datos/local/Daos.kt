@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+// Todas las consultas filtran por cuenta.
 @Dao
 interface ResultadoDao {
     @Insert
@@ -21,15 +22,23 @@ interface ResultadoDao {
     @Query("SELECT COUNT(*) FROM resultados WHERE cuentaId = :cuentaId AND completada = 1")
     fun completadasFlujo(cuentaId: String): Flow<Int>
 
+    /** Imágenes jugadas, de la más reciente a la más antigua (T-30). */
     @Query("SELECT imagenId FROM resultados WHERE cuentaId = :cuentaId AND imagenId != '' ORDER BY fechaMs DESC LIMIT :limite")
     suspend fun imagenesRecientes(cuentaId: String, limite: Int): List<String>
 
+    /** Récord personal: mejor puntaje en el mismo modo y dificultad, sin fotos propias (SRS 3.2.3). */
     @Query("SELECT MAX(puntos) FROM resultados WHERE cuentaId = :cuentaId AND modo = :modo AND dificultad = :dificultad AND completada = 1 AND fotoPropia = 0")
     suspend fun record(cuentaId: String, modo: String, dificultad: Int): Int?
 
+    /** Más piezas en su lugar que logró en ese modo y dificultad (pantalla Tiempo agotado, T-31). */
     @Query("SELECT MAX(piezasEnSuLugar) FROM resultados WHERE cuentaId = :cuentaId AND modo = :modo AND dificultad = :dificultad AND fotoPropia = 0")
     suspend fun mejorMarca(cuentaId: String, modo: String, dificultad: Int): Int?
 
+    /** Partidas con fotos propias: si cada una se completó y su mejor tiempo (Mis fotos, T-49). */
+    @Query("SELECT imagenId, MAX(completada) AS completada, MIN(CASE WHEN completada = 1 THEN tiempoMs END) AS mejorMs FROM resultados WHERE cuentaId = :cuentaId AND fotoPropia = 1 GROUP BY imagenId")
+    fun jugadasConFotos(cuentaId: String): Flow<List<JugadaFoto>>
+
+    /** Mejor puntaje de cada dificultad entre Clásico y Contrarreloj, para Inicio. */
     @Query("SELECT dificultad, MAX(puntos) AS puntos FROM resultados WHERE cuentaId = :cuentaId AND completada = 1 AND fotoPropia = 0 GROUP BY dificultad")
     fun recordsFlujo(cuentaId: String): Flow<List<RecordDificultad>>
 
@@ -80,4 +89,7 @@ interface FotoPropiaDao {
 
     @Query("DELETE FROM fotos_propias WHERE id = :id AND cuentaId = :cuentaId")
     suspend fun borrar(id: Long, cuentaId: String)
+
+    @Query("DELETE FROM fotos_propias WHERE cuentaId = :cuentaId")
+    suspend fun borrarDeCuenta(cuentaId: String)
 }

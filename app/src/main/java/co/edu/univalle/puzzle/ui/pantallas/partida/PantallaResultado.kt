@@ -60,7 +60,9 @@ fun PantallaResultado(
     imagen: ImageBitmap?,
     alSiguiente: () -> Unit,
     alRetar: () -> Unit,
-    alInicio: () -> Unit
+    alInicio: () -> Unit,
+    /** Con foto propia no se puede retar: las fotos nunca se usan en duelos (RNF-15). */
+    puedeRetar: Boolean = true
 ) {
     val r = resumen.resultado
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -110,7 +112,7 @@ fun PantallaResultado(
             }
 
             BotonPrincipal("Siguiente puzzle", habilitado = true, alPulsar = alSiguiente)
-            BotonSecundario("⚔ Retar amigo", alRetar)
+            if (puedeRetar) BotonSecundario("⚔ Retar amigo", alRetar)
             TextButton(onClick = alInicio) { Text("Volver al inicio") }
         }
     }

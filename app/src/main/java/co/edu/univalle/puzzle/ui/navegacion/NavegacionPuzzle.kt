@@ -34,23 +34,30 @@ import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaAgregarAmigo
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaMisAmigos
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevaFoto
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaPermisoFotos
+import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevoPuzzle
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaRecortar
 import co.edu.univalle.puzzle.ui.pantallas.misfotos.PantallaMisFotos
 import co.edu.univalle.puzzle.ui.pantallas.modos.PantallaModos
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaComoSeJuega
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaPartida
 
+/** Lleva a Inicio y borra las pantallas de acceso del historial. */
 fun NavHostController.irAInicio() = navigate(Rutas.INICIO) {
     popUpTo(Rutas.LOGIN) { inclusive = true }
 }
 
 @Composable
+/**
+ * [rutaPendiente] es la pantalla que pidió abrir una notificación (T-62): se abre al llegar a Inicio
+ * con la sesión iniciada, y luego se avisa con [alAbrirRuta].
+ */
 fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}) {
     val nav = rememberNavController()
     val context = LocalContext.current
     val cuenta = remember { ServicioCuentaFirebase(context.applicationContext) }
     val volver: () -> Unit = { nav.popBackStack() }
     val crearCuenta: () -> Unit = { nav.navigate(Rutas.REGISTRO) }
+    // Quien entra con Google por primera vez completa su perfil antes de ir a Inicio (T-16).
     val entrarOCompletar: () -> Unit = {
         if (cuenta.perfilPendiente) {
             nav.navigate(Rutas.COMPLETAR_PERFIL) { popUpTo(Rutas.LOGIN) { inclusive = true } }
@@ -60,11 +67,14 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
     }
 
     NavHost(navController = nav, startDestination = Rutas.LOGIN) {
+
+        // ---------- Acceso: pantallas de T-19 y T-65 con Firebase (T-15) ----------
         composable(Rutas.LOGIN) {
             val vm: LoginViewModel = viewModel(factory = LoginViewModel.fabrica(cuenta))
             PantallaLogin(
                 vm = vm,
                 alEntrar = { entrarOCompletar() },
+                // T-16: el selector de Google entrega el token y Firebase registra o inicia sesión.
                 alContinuarConGoogle = {
                     vm.continuarConGoogle { SelectorGoogle.pedirToken(context) }
                 },
@@ -80,6 +90,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             val vm: RegistroViewModel = viewModel(factory = RegistroViewModel.fabrica(cuenta))
             PantallaRegistro(
                 vm = vm,
+                // Con correo el perfil queda completo y va a Inicio; con Google puede faltar completarlo.
                 alRegistrado = { entrarOCompletar() },
                 alVolver = volver,
                 alVerPrivacidad = { nav.navigate(Rutas.PRIVACIDAD) },
@@ -102,6 +113,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
         composable(Rutas.PRIVACIDAD) { PantallaAvisoPrivacidad(alEntendido = volver, alVolver = volver) }
 
+        // ---------- Juego ----------
         composable(Rutas.INICIO) {
             val cuentaActual by SesionLocal.cuentaId.collectAsStateWithLifecycle()
             if (cuentaActual != SesionLocal.INVITADO) {
@@ -147,6 +159,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 imagenId = Uri.decode(args?.getString("imagenId").orEmpty()),
                 alVolver = volver,
                 continuar = args?.getBoolean("continuar") ?: false,
+                // «Siguiente puzzle» reemplaza esta partida por la nueva (T-32).
                 alSiguiente = { modo, dificultad, imagenId ->
                     nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
                 },
@@ -156,10 +169,13 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             )
         }
 
+        // ---------- Fotos ----------
         composable(Rutas.MIS_FOTOS) {
             PantallaMisFotos(
                 alAgregarFoto = { nav.navigate(Rutas.PERMISO_FOTOS) },
-                alVolver = volver
+                alVolver = volver,
+                alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId)) },
+                alNavegar = { ruta -> nav.navigate(ruta) { launchSingleTop = true } }
             )
         }
         composable(Rutas.PERMISO_FOTOS) {
@@ -186,13 +202,31 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             Rutas.RECORTAR,
             arguments = listOf(navArgument("fotoId") { type = NavType.LongType })
         ) { entrada ->
+            val fotoId = entrada.arguments?.getLong("fotoId") ?: 0L
             PantallaRecortar(
-                fotoId = entrada.arguments?.getLong("fotoId") ?: 0L,
-                alListo = volver,
+                fotoId = fotoId,
+                // Después de recortar se crea el puzzle (T-48).
+                alListo = { nav.navigate(Rutas.nuevoPuzzle(fotoId)) { popUpTo(Rutas.RECORTAR) { inclusive = true } } },
+                alVolver = volver
+            )
+        }
+        composable(
+            Rutas.NUEVO_PUZZLE,
+            arguments = listOf(navArgument("fotoId") { type = NavType.LongType })
+        ) { entrada ->
+            val fotoId = entrada.arguments?.getLong("fotoId") ?: 0L
+            PantallaNuevoPuzzle(
+                fotoId = fotoId,
+                alJugar = { j ->
+                    nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId)) { popUpTo(Rutas.NUEVO_PUZZLE) { inclusive = true } }
+                },
+                alGuardado = { nav.navigate(Rutas.MIS_FOTOS) { popUpTo(Rutas.MIS_FOTOS) { inclusive = true } } },
+                alRecortar = { nav.navigate(Rutas.recortar(fotoId)) { popUpTo(Rutas.NUEVO_PUZZLE) { inclusive = true } } },
                 alVolver = volver
             )
         }
 
+        // ---------- Secciones que requieren cuenta ----------
         composable(Rutas.AMIGOS) {
             SeccionProtegida("Amigos", crearCuenta, volver) {
                 PantallaAgregarAmigo(
