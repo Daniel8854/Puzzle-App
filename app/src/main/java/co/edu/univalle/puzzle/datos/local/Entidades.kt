@@ -29,7 +29,9 @@ data class ResultadoLocal(
     @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0,
     /** Semilla de la mezcla y movimientos hechos: con ellos se reproduce la partida (T-79). */
     @ColumnInfo(defaultValue = "0") val semilla: Long = 0,
-    @ColumnInfo(defaultValue = "") val registro: String = ""
+    @ColumnInfo(defaultValue = "") val registro: String = "",
+    /** Si ya se subió al ranking (T-35): ver [co.edu.univalle.puzzle.dominio.partidas.EstadoNube]. */
+    @ColumnInfo(defaultValue = "0") val nube: Int = 0
 )
 
 /** Cómo le ha ido a una foto propia: si se completó y el mejor tiempo (T-49). */
@@ -53,7 +55,9 @@ data class PartidaGuardada(
     @ColumnInfo(defaultValue = "0") val semilla: Long = 0,
     @ColumnInfo(defaultValue = "0") val pistas: Int = 0,
     /** Movimientos hechos, con el formato de RegistroMovimientos (T-72). */
-    @ColumnInfo(defaultValue = "") val registro: String = ""
+    @ColumnInfo(defaultValue = "") val registro: String = "",
+    /** Si ya se subió al ranking (T-35): ver [co.edu.univalle.puzzle.dominio.partidas.EstadoNube]. */
+    @ColumnInfo(defaultValue = "0") val nube: Int = 0
 ) {
     /** La partida queda en pausa: el reloj vuelve a correr al reanudarla. */
     fun aPartida(): Partida = Partida(
