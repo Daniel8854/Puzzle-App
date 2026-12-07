@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.motor
 
+/** Cómo terminó la partida. RENDIDA: el jugador se rindió (RF-17); vale 0 puntos. */
 enum class FinPartida { COMPLETADA, TIEMPO_AGOTADO, RENDIDA }
 
 data class ResultadoPartida(
@@ -8,9 +9,13 @@ data class ResultadoPartida(
     val tiempoMs: Long,
     val piezasEnSuLugar: Int,
     val totalPiezas: Int,
-    val pistas: Int = 0
+    /** Pistas usadas; cada una descuenta puntos (T-32). */
+    val pistas: Int = 0,
+    /** Movimientos hechos, para validar la partida al subirla (T-72, T-79). */
+    val registro: List<Movimiento> = emptyList()
 )
 
+// No lee el reloj: cada operación recibe el instante actual (ahoraMs), así se prueba sin esperar.
 data class Partida(
     val tablero: Tablero,
     val movimientos: Int = 0,
@@ -18,7 +23,9 @@ data class Partida(
     private val acumuladoMs: Long = 0,
     private val desdeMs: Long? = null,
     val resultado: ResultadoPartida? = null,
+    /** Movimientos válidos con su instante, para reproducir la partida (T-72). */
     val registro: List<Movimiento> = emptyList(),
+    /** Pistas usadas en la partida (RF-15). */
     val pistas: Int = 0
 ) {
     val terminada: Boolean get() = resultado != null
@@ -61,10 +68,13 @@ data class Partida(
         return if (nuevo.estaResuelto()) movida.terminar(FinPartida.COMPLETADA, movida.tiempoMs(ahoraMs)) else movida
     }
 
+    /** Quedan pistas por usar en esta partida (máximo 2, RF-15). */
     val puedePedirPista: Boolean get() = !terminada && !enPausa && pistas < Pistas.MAXIMO
 
+    /** Cuenta una pista usada; cada una se descuenta del puntaje (SRS 3.2.3). */
     fun usarPista(): Partida = if (puedePedirPista) copy(pistas = pistas + 1) else this
 
+    /** Rendirse (RF-17): termina sin completar y la partida vale 0 puntos. */
     fun rendirse(ahoraMs: Long): Partida {
         val vigente = revisarTiempo(ahoraMs)
         return if (vigente.terminada) vigente else vigente.terminar(FinPartida.RENDIDA, vigente.tiempoMs(ahoraMs))
@@ -73,7 +83,7 @@ data class Partida(
     private fun terminar(fin: FinPartida, tiempo: Long) = copy(
         acumuladoMs = tiempo,
         desdeMs = null,
-        resultado = ResultadoPartida(fin, movimientos, tiempo, tablero.piezasEnSuLugar(), tablero.totalPiezas, pistas)
+        resultado = ResultadoPartida(fin, movimientos, tiempo, tablero.piezasEnSuLugar(), tablero.totalPiezas, pistas, registro)
     )
 
     companion object {

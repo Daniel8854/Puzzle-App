@@ -114,7 +114,7 @@ class ModosYPartidaViewModelsTest {
     @Test
     fun `la partida muestra el titulo de la imagen y guarda el resultado al terminar`() = runTest(despachador) {
         val guardados = mutableListOf<Triple<String, Int, ResultadoPartida>>()
-        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { m, d, _, r ->
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { m, d, _, _, r ->
             guardados += Triple(m, d, r)
             ResumenPartida(r, puntos = 865, nuevoRecord = true)
         })
@@ -130,7 +130,7 @@ class ModosYPartidaViewModelsTest {
 
     @Test
     fun `si no se puede guardar igual muestra los puntos sin record`() = runTest(despachador) {
-        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { _, _, _, _ -> error("disco lleno") })
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, CatalogoFalso(catalogo), { _, _, _, _, _ -> error("disco lleno") })
         val resultado = ResultadoPartida(FinPartida.COMPLETADA, movimientos = 60, tiempoMs = 90_000, piezasEnSuLugar = 8, totalPiezas = 8, pistas = 1)
         vm.terminar(resultado)
         advanceUntilIdle()
@@ -139,7 +139,7 @@ class ModosYPartidaViewModelsTest {
 
     @Test
     fun `siguiente puzzle repite modo y dificultad con otra imagen`() = runTest(despachador) {
-        val vm = EntornoPartidaViewModel("gato", "contrarreloj", 4, CatalogoFalso(catalogo), { _, _, _, r -> ResumenPartida(r, 0, false) }) { "playa" }
+        val vm = EntornoPartidaViewModel("gato", "contrarreloj", 4, CatalogoFalso(catalogo), { _, _, _, _, r -> ResumenPartida(r, 0, false) }) { "playa" }
         vm.siguiente()
         advanceUntilIdle()
         assertEquals(Jugada("contrarreloj", 4, "playa"), vm.estado.value.siguiente)

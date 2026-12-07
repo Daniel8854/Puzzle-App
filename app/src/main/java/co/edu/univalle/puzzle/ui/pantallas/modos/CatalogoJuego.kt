@@ -23,9 +23,12 @@ interface CatalogoJuego {
     suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap?
 }
 
-/** Guarda el resultado de una partida (T-17) con la imagen jugada (T-30) y devuelve puntos y récord (T-32). */
+/**
+ * Guarda el resultado de una partida (T-17) con la imagen jugada (T-30) y devuelve puntos y récord
+ * (T-32). La [semilla] permite reproducir y validar la partida antes de subirla (T-79).
+ */
 fun interface RegistroResultados {
-    suspend fun registrar(modo: String, dificultad: Int, imagenId: String, resultado: ResultadoPartida): ResumenPartida
+    suspend fun registrar(modo: String, dificultad: Int, imagenId: String, semilla: Long, resultado: ResultadoPartida): ResumenPartida
 }
 
 /**
@@ -54,7 +57,7 @@ fun catalogoJuego(context: Context): CatalogoJuego {
 /** Registro real: el progreso en el teléfono de T-17. */
 fun registroResultados(context: Context): RegistroResultados {
     val progreso = RepositorioProgreso(context.applicationContext)
-    return RegistroResultados { modo, dificultad, imagenId, resultado ->
-        progreso.registrar(modo, dificultad, resultado, imagenId)
+    return RegistroResultados { modo, dificultad, imagenId, semilla, resultado ->
+        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla)
     }
 }

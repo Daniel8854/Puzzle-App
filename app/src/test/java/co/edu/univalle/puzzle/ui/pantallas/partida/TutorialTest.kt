@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/** T-28: «Cómo se juega» sale una sola vez, antes de la primera partida (RF-18). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TutorialTest {
 
@@ -38,7 +39,7 @@ class TutorialTest {
     }
 
     private fun entorno(visto: Boolean, marcas: MutableList<Unit>) = EntornoPartidaViewModel(
-        "gato", "clasico", 3, SinCatalogo, { _, _, _, r -> ResumenPartida(r, 0, false) },
+        "gato", "clasico", 3, SinCatalogo, { _, _, _, _, r -> ResumenPartida(r, 0, false) },
         tutorialVisto = { visto },
         marcarTutorialVisto = { marcas += Unit }
     )
@@ -47,7 +48,7 @@ class TutorialTest {
     fun `la primera vez sale el tutorial y con la casilla ya no vuelve`() = runTest(despachador) {
         val marcas = mutableListOf<Unit>()
         val vm = entorno(visto = false, marcas)
-        assertNull(vm.estado.value.tutorial)
+        assertNull(vm.estado.value.tutorial) // todavía se está averiguando
         advanceUntilIdle()
         assertEquals(true, vm.estado.value.tutorial)
         vm.cerrarTutorial(noVolverAMostrar = true)

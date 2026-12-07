@@ -26,7 +26,10 @@ data class ResultadoLocal(
     /** Las partidas con fotos propias no tienen récord ni suman al ranking. */
     @ColumnInfo(defaultValue = "0") val fotoPropia: Boolean = false,
     /** Piezas en su lugar al terminar: la «mejor marca» de Contrarreloj (T-31). */
-    @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0
+    @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0,
+    /** Semilla de la mezcla y movimientos hechos: con ellos se reproduce la partida (T-79). */
+    @ColumnInfo(defaultValue = "0") val semilla: Long = 0,
+    @ColumnInfo(defaultValue = "") val registro: String = ""
 )
 
 /** Cómo le ha ido a una foto propia: si se completó y el mejor tiempo (T-49). */

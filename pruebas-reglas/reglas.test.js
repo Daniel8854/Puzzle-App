@@ -295,3 +295,58 @@ test('para borrarlas se pueden buscar las solicitudes enviadas y recibidas', asy
   await assertSucceeds(getDocs(query(collection(alicia(), 'solicitudes'), where('de', '==', 'alicia'))));
   await assertSucceeds(getDocs(query(collection(alicia(), 'solicitudes'), where('para', '==', 'alicia'))));
 });
+
+// ---------- Partidas para el ranking (T-79) ----------
+
+/** Temporada «AAAA-MM» en hora de Colombia, como Temporada.kt. */
+function mesColombia(ms) {
+  const d = new Date(ms - 5 * 3600 * 1000);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+}
+
+/** 3×3 en 90 s, 3 movimientos y 1 pista: 1000 − 135 − 6 − 50 = 809 puntos. */
+function partida(cambios = {}) {
+  const jugadaEn = Date.now() - 60000;
+  return {
+    uid: 'bob', modo: 'clasico', dificultad: 3, imagenId: 'montanas', semilla: 42,
+    registro: '5@1000;4@2000;7@90000', movimientos: 3, tiempoMs: 90000, pistas: 1, puntos: 809,
+    temporada: mesColombia(jugadaEn), jugadaEn, subidaEn: serverTimestamp(), ...cambios,
+  };
+}
+const subir = (db, p) => setDoc(doc(db, `partidas/${p.uid}_${p.jugadaEn}`), p);
+
+test('una partida que cuadra se sube con su id y no se puede cambiar', async () => {
+  const p = partida();
+  await assertSucceeds(subir(bob(), p));
+  await assertFails(updateDoc(doc(bob(), `partidas/bob_${p.jugadaEn}`), { puntos: 999 }));
+  await assertSucceeds(getDoc(doc(bob(), `partidas/bob_${p.jugadaEn}`)));
+  await assertFails(getDoc(doc(alicia(), `partidas/bob_${p.jugadaEn}`)));
+});
+
+test('los puntos deben salir de la fórmula (RNF-16)', async () => {
+  await assertFails(subir(bob(), partida({ puntos: 810 })));
+  await assertFails(subir(bob(), partida({ puntos: 5000 })));
+  // 4×4 en 72 s con 48 movimientos y sin pistas: 2000 − 72 − 72 = 1856.
+  await assertSucceeds(subir(bob(), partida({
+    dificultad: 4, movimientos: 2, registro: '1@500;2@72000', tiempoMs: 72000, pistas: 0, puntos: 2000 - 72 - 3,
+  })));
+});
+
+test('se rechazan partidas imposibles: muy rápidas, fuera del límite o con registro que no cuadra', async () => {
+  await assertFails(subir(bob(), partida({ registro: '5@40;4@80;7@100', tiempoMs: 100, puntos: 1000 - 0 - 6 - 50 })));
+  await assertFails(subir(bob(), partida({ modo: 'contrarreloj', registro: '5@1000;4@2000;7@200000', tiempoMs: 200000, puntos: 644 })));
+  await assertFails(subir(bob(), partida({ registro: '5@1000;7@90000' })));
+  await assertFails(subir(bob(), partida({ registro: '5@1000;4@2000;7@80000' })));
+  await assertFails(subir(bob(), partida({ pistas: 3, puntos: 709 })));
+});
+
+test('no cuentan fotos propias, partidas de otro, ni temporadas o fechas que no corresponden', async () => {
+  await assertFails(subir(bob(), partida({ imagenId: 'foto:7' })));
+  await assertFails(subir(alicia(), partida()));
+  await assertFails(subir(bob(), partida({ temporada: '2020-01' })));
+  const futura = Date.now() + 3600 * 1000;
+  await assertFails(subir(bob(), partida({ jugadaEn: futura, temporada: mesColombia(futura) })));
+  const p = partida();
+  await assertFails(setDoc(doc(bob(), 'partidas/bob_123'), p));
+  await assertFails(subir(invitado(), p));
+});

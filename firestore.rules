@@ -165,6 +165,67 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Partidas para el ranking (T-79, RNF-16) ----------
+    // Sin servidor, la app reproduce la partida antes de subirla y estas reglas revisan que los
+    // datos cuadren: puntos con la fórmula de SRS 3.2.3, tiempo mínimo por movimiento, límite de
+    // Contrarreloj, pistas, registro de movimientos y temporada. Con la semilla y el registro
+    // cualquiera puede volver a reproducirla.
+
+    // Temporada «AAAA-MM» en hora de Colombia (UTC−5), igual que Temporada.kt.
+    function mesColombia(t) {
+      let c = t - duration.value(5, 'h');
+      return string(c.year()) + '-' + (c.month() < 10 ? '0' + string(c.month()) : string(c.month()));
+    }
+    // Misma fórmula y mismo orden de operaciones que Puntaje.kt, para dar el mismo número.
+    function puntosDe(d, tiempoMs, movimientos, pistas) {
+      let base = d == 3 ? 1000 : (d == 4 ? 2000 : 3000);
+      let porSegundo = d == 3 ? 1.5 : (d == 4 ? 1.0 : 0.5);
+      let porMovimiento = d == 3 ? 2.0 : (d == 4 ? 1.5 : 1.0);
+      let porPista = d == 3 ? 50 : (d == 4 ? 100 : 150);
+      let bruto = base - porSegundo * (tiempoMs / 1000.0) - porMovimiento * movimientos - porPista * pistas;
+      return bruto > 0 ? math.floor(bruto) : 0;
+    }
+    function limiteContrarreloj(d) { return d == 3 ? 180000 : (d == 4 ? 360000 : 720000); }
+    // Registro «pos@ms;pos@ms;…»: una entrada por movimiento y la última en el tiempo final.
+    function registroCuadra(p) {
+      let jugadas = p.registro.split(';');
+      return jugadas.size() == p.movimientos
+        && jugadas[p.movimientos - 1].split('@')[1] == string(p.tiempoMs);
+    }
+    function partidaValida(p) {
+      return p.keys().hasOnly(['uid', 'modo', 'dificultad', 'imagenId', 'semilla', 'registro', 'movimientos',
+                               'tiempoMs', 'pistas', 'puntos', 'temporada', 'jugadaEn', 'subidaEn'])
+        && p.keys().hasAll(['uid', 'modo', 'dificultad', 'imagenId', 'semilla', 'registro', 'movimientos',
+                            'tiempoMs', 'pistas', 'puntos', 'temporada', 'jugadaEn', 'subidaEn'])
+        && p.uid == request.auth.uid
+        && p.modo in ['clasico', 'contrarreloj']
+        && p.dificultad in [3, 4, 5]
+        // Las fotos propias no cuentan para el ranking (SRS 3.2.6).
+        && p.imagenId is string && p.imagenId.size() > 0 && !p.imagenId.matches('^foto:.*')
+        && p.semilla is int
+        && p.movimientos is int && p.movimientos >= 1
+        && p.tiempoMs is int && p.tiempoMs >= p.movimientos * 50
+        && (p.modo == 'clasico' || p.tiempoMs <= limiteContrarreloj(p.dificultad))
+        && p.pistas is int && p.pistas >= 0 && p.pistas <= 2
+        && p.registro is string && registroCuadra(p)
+        && p.puntos == puntosDe(p.dificultad, p.tiempoMs, p.movimientos, p.pistas)
+        // Se jugó antes de subirla y en el mes de su temporada.
+        && p.jugadaEn is int && timestamp.value(p.jugadaEn) <= request.time
+        && p.temporada == mesColombia(timestamp.value(p.jugadaEn))
+        && p.subidaEn == request.time;
+    }
+
+    match /partidas/{partida} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
+      // El id «{uid}_{jugadaEn}» hace que la misma partida no se suba dos veces.
+      allow create: if conSesion()
+        && partidaValida(request.resource.data)
+        && partida == request.auth.uid + '_' + string(request.resource.data.jugadaEn);
+      allow update: if false;
+      // Al eliminar la cuenta (T-20) se borran sus partidas.
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
     // Todo lo demás (puntajes, trofeos, rankings) queda cerrado hasta que su tarjeta lo abra.
     match /{documento=**} {
       allow read, write: if false;
