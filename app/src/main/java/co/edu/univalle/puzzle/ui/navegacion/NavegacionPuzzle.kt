@@ -38,6 +38,7 @@ import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevoPuzzle
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaRecortar
 import co.edu.univalle.puzzle.ui.pantallas.misfotos.PantallaMisFotos
 import co.edu.univalle.puzzle.ui.pantallas.modos.PantallaModos
+import co.edu.univalle.puzzle.ui.pantallas.configuracion.PantallaConfiguracion
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaComoSeJuega
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaPartida
 
@@ -251,6 +252,12 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             }
         }
         composable(Rutas.PERFIL) { PantallaEnConstruccion("Perfil", volver) }
-        composable(Rutas.CONFIGURACION) { PantallaEnConstruccion("Configuración", volver) }
+        composable(Rutas.CONFIGURACION) {
+            PantallaConfiguracion(
+                alVolver = volver,
+                alVerPrivacidad = { nav.navigate(Rutas.PRIVACIDAD) },
+                alVerComoSeJuega = { nav.navigate(Rutas.COMO_SE_JUEGA) }
+            )
+        }
     }
 }

@@ -36,7 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import android.view.SoundEffectConstants
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -126,6 +130,19 @@ fun PantallaPartida(
     val estado by vm.estado.collectAsStateWithLifecycle()
     val partida = estado.partida
     val porPista = Puntaje.coeficientes(nivel.tamano).porPista
+    val ajustes = entornoActual.preferencias
+
+    // RF-49: sonido y vibración en cada movimiento, si están activos en Configuración.
+    val vista = LocalView.current
+    val vibrar = LocalHapticFeedback.current
+    var movimientosAntes by remember { mutableStateOf(partida.movimientos) }
+    LaunchedEffect(partida.movimientos) {
+        if (partida.movimientos > movimientosAntes) {
+            if (ajustes.sonidos) vista.playSoundEffect(SoundEffectConstants.CLICK)
+            if (ajustes.vibracion) vibrar.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        movimientosAntes = partida.movimientos
+    }
 
     // RNF-11: al salir o mandar la app a segundo plano, la partida se pausa y se guarda.
     val pausarYGuardar = {
@@ -219,6 +236,8 @@ fun PantallaPartida(
                     imagen = entornoActual.imagen,
                     bloqueado = partida.terminada,
                     pista = estado.pista,
+                    flechas = ajustes.flechasAyuda,
+                    mostrarNumeros = entornoActual.imagen == null || ajustes.numerosEnPiezas,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
