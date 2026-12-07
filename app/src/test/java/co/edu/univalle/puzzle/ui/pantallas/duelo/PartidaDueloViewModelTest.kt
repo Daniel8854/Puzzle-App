@@ -1,0 +1,119 @@
+package co.edu.univalle.puzzle.ui.pantallas.duelo
+
+import androidx.compose.ui.graphics.ImageBitmap
+import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
+import co.edu.univalle.puzzle.dominio.duelo.Duelo
+import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
+import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
+import co.edu.univalle.puzzle.motor.FinPartida
+import co.edu.univalle.puzzle.motor.ResultadoPartida
+import co.edu.univalle.puzzle.motor.TableroInicial
+import co.edu.univalle.puzzle.ui.pantallas.modos.CatalogoJuego
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** T-38 (RF-25, RF-26): los dos juegan el mismo tablero y al terminar se sube el resultado. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PartidaDueloViewModelTest {
+    private val despachador = StandardTestDispatcher()
+    private val pulsos = MutableSharedFlow<Unit>()
+    private var ahora = 0L
+
+    @Before fun antes() = Dispatchers.setMain(despachador)
+    @After fun despues() = Dispatchers.resetMain()
+
+    private val enCurso = Duelo("d1", "ana", "luis", EstadoDuelo.EN_CURSO, 4, "img", 77, 0)
+
+    private val catalogo = object : CatalogoJuego {
+        override suspend fun todas() = emptyList<ImagenCatalogo>()
+        override suspend fun descargar(imagen: ImagenCatalogo) = imagen
+        override suspend fun buscarLocal(id: String): ImagenCatalogo? = null
+        override suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap? = null
+    }
+
+    private class CierreFalso(var falla: Boolean = false) : CierreDeDuelo {
+        val hechos = mutableListOf<String>()
+        override suspend fun terminar(duelo: Duelo, uid: String, resultado: ResultadoPartida) {
+            if (falla) error("sin red")
+            hechos += "terminar:$uid:${resultado.fin}"
+        }
+        override suspend fun abandonar(duelo: Duelo, uid: String) { hechos += "abandonar:$uid" }
+        override suspend fun cerrarPorTiempo(duelo: Duelo) { hechos += "tiempo" }
+    }
+
+    private val completado = ResultadoPartida(FinPartida.COMPLETADA, 40, 60_000, 15, 15)
+
+    @Test
+    fun `el tablero sale de la semilla del duelo con el limite de la dificultad`() = runTest(despachador) {
+        val vm = PartidaDueloViewModel("d1", FuenteDuelosFalsa(duelos = listOf(enCurso)), catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        val e = vm.estado.value
+        assertEquals(FaseDuelo.JUGANDO, e.fase)
+        assertEquals(TableroInicial.generar(4, 77).tablero, e.mezclado?.tablero)
+        assertEquals(360_000, e.limiteMs)
+        assertEquals("Luis", e.rival?.nombre)
+    }
+
+    @Test
+    fun `al completar sube el resultado y espera al rival`() = runTest(despachador) {
+        val cierre = CierreFalso()
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.terminar(completado)
+        advanceUntilIdle()
+        assertEquals(listOf("terminar:ana:COMPLETADA"), cierre.hechos)
+        assertEquals(FaseDuelo.ESPERANDO_RIVAL, vm.estado.value.fase)
+        assertEquals(2000 - 60 - 60, vm.estado.value.misPuntos)
+        // Llega el final con el ganador.
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana"))
+        advanceUntilIdle()
+        assertEquals(FaseDuelo.TERMINADO, vm.estado.value.fase)
+        assertEquals(true, vm.soyGanador())
+        assertEquals(30, vm.trofeos())
+    }
+
+    @Test
+    fun `si no hay red se puede reintentar`() = runTest(despachador) {
+        val cierre = CierreFalso(falla = true)
+        val vm = PartidaDueloViewModel("d1", FuenteDuelosFalsa(duelos = listOf(enCurso)), catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.terminar(completado)
+        advanceUntilIdle()
+        assertNotNull(vm.estado.value.error)
+        cierre.falla = false
+        vm.reintentar()
+        advanceUntilIdle()
+        assertNull(vm.estado.value.error)
+        assertEquals(FaseDuelo.ESPERANDO_RIVAL, vm.estado.value.fase)
+    }
+
+    @Test
+    fun `pasado el limite sin el rival se cierra por tiempo y abandonar le da la victoria al otro`() = runTest(despachador) {
+        val cierre = CierreFalso()
+        val vm = PartidaDueloViewModel("d1", FuenteDuelosFalsa(duelos = listOf(enCurso)), catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.terminar(completado)
+        advanceUntilIdle()
+        ahora = 360_000 + 15_001
+        pulsos.emit(Unit)
+        advanceUntilIdle()
+        assertTrue("tiempo" in cierre.hechos)
+        vm.abandonar()
+        advanceUntilIdle()
+        assertTrue("abandonar:ana" in cierre.hechos)
+    }
+}

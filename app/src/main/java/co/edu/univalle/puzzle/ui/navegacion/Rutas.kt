@@ -32,6 +32,7 @@ object Rutas {
     const val CREAR_DESAFIO = "crear_desafio"
     const val DESAFIO = "desafio/{dueloId}"
     const val SALA_DUELO = "sala_duelo/{dueloId}"
+    const val PARTIDA_DUELO = "partida_duelo/{dueloId}"
     const val RANKING = "ranking"
     const val PERFIL = "perfil"
     const val CONFIGURACION = "configuracion"
@@ -47,4 +48,6 @@ object Rutas {
     fun salaDuelo(dueloId: String) = "sala_duelo/${Uri.encode(dueloId)}"
 
     fun desafio(dueloId: String) = "desafio/${Uri.encode(dueloId)}"
+
+    fun partidaDuelo(dueloId: String) = "partida_duelo/${Uri.encode(dueloId)}"
 }
