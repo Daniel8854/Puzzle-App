@@ -71,7 +71,7 @@ class AvisosEnVivo(context: Context) {
     private suspend fun avisarResultado(uid: String, duelo: DocumentSnapshot, rival: String?) {
         val ganador = duelo.getString("ganador")
         val resultado = when (ganador) {
-            null -> ResultadoAviso.EMPATE
+            null, ReglasDuelo.EMPATE -> ResultadoAviso.EMPATE
             uid -> ResultadoAviso.GANE
             else -> ResultadoAviso.PERDI
         }

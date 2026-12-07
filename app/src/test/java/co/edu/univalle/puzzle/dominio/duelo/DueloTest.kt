@@ -16,21 +16,22 @@ class DueloTest {
     private fun duelo(estado: EstadoDuelo, actualizado: Long = 0) =
         Duelo("d", "r", "t", estado, 4, "img", 7, actualizado)
 
-    private fun r(completado: Boolean, tiempo: Long = 0, movimientos: Int = 0, piezas: Int = 0) =
-        ResultadoDuelo(completado, tiempo, movimientos, piezas)
+    private fun r(completado: Boolean, tiempo: Long = 0, movimientos: Int = 0, piezas: Int = 0, puntos: Int = 0) =
+        ResultadoDuelo(completado, tiempo, movimientos, piezas, puntos)
 
     @Test
     fun `camino normal del duelo`() {
         assertTrue(ReglasDuelo.permitida(ESPERANDO, SALA, Actor.RETADO))
         assertTrue(ReglasDuelo.permitida(SALA, EN_CURSO, Actor.RETADOR))
-        assertTrue(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.SERVIDOR))
+        assertTrue(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.RETADOR))
     }
 
     @Test
-    fun `solo el retado acepta y solo el servidor finaliza`() {
+    fun `solo el retado acepta y cualquiera de los dos finaliza con plan Spark`() {
         assertFalse(ReglasDuelo.permitida(ESPERANDO, SALA, Actor.RETADOR))
-        assertFalse(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.RETADOR))
-        assertFalse(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.RETADO))
+        assertTrue(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.RETADOR))
+        assertTrue(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.RETADO))
+        assertFalse(ReglasDuelo.permitida(EN_CURSO, FINALIZADO, Actor.SERVIDOR))
     }
 
     @Test
@@ -62,17 +63,40 @@ class DueloTest {
     }
 
     @Test
-    fun `quien completa gana y entre dos completos gana el menor tiempo (RF-30)`() {
-        assertEquals(Actor.RETADO, ReglasDuelo.ganador(r(false, piezas = 14), r(true, 90_000)))
-        assertEquals(Actor.RETADOR, ReglasDuelo.ganador(r(true, 60_000, 50), r(true, 61_000, 30)))
-        assertEquals(Actor.RETADO, ReglasDuelo.ganador(r(true, 60_000, 50), r(true, 60_000, 49)))
+    fun `quien completa gana aunque tenga menos puntos`() {
+        assertEquals(Actor.RETADO, ReglasDuelo.ganador(r(false, piezas = 14), r(true, 90_000, puntos = 100)))
+        assertEquals(Actor.RETADOR, ReglasDuelo.ganador(r(true, 300_000, puntos = 5), null))
     }
 
     @Test
-    fun `si nadie completa gana quien tiene mas piezas, y si todo es igual es empate`() {
-        assertEquals(Actor.RETADOR, ReglasDuelo.ganador(r(false, piezas = 10), r(false, piezas = 8)))
-        assertNull(ReglasDuelo.ganador(r(false, piezas = 8), r(false, piezas = 8)))
-        assertNull(ReglasDuelo.ganador(r(true, 60_000, 40), r(true, 60_000, 40)))
+    fun `entre dos completos gana mas puntos y con los mismos puntos el menor tiempo`() {
+        assertEquals(Actor.RETADO, ReglasDuelo.ganador(r(true, 60_000, 50, puntos = 1800), r(true, 61_000, 30, puntos = 1810)))
+        assertEquals(Actor.RETADOR, ReglasDuelo.ganador(r(true, 60_000, 50, puntos = 1800), r(true, 61_000, 30, puntos = 1800)))
+        assertNull(ReglasDuelo.ganador(r(true, 60_000, 40, puntos = 1800), r(true, 60_000, 30, puntos = 1800)))
+    }
+
+    @Test
+    fun `si nadie completa es empate aunque uno tenga mas piezas`() {
+        assertNull(ReglasDuelo.ganador(r(false, piezas = 10), r(false, piezas = 8)))
+        assertNull(ReglasDuelo.ganador(null, null))
+    }
+
+    @Test
+    fun `trofeos victoria 30, empate 10, derrota 0 y cancelado nada`() {
+        val fin = duelo(EN_CURSO).copy(estado = FINALIZADO, ganador = "ana")
+        assertEquals(30, TrofeosDuelo.para("ana", fin))
+        assertEquals(0, TrofeosDuelo.para("luis", fin))
+        assertEquals(10, TrofeosDuelo.para("luis", fin.copy(ganador = ReglasDuelo.EMPATE)))
+        assertEquals(0, TrofeosDuelo.para("ana", fin.copy(estado = CANCELADO)))
+    }
+
+    @Test
+    fun `sin el resultado del rival se cierra solo pasado el limite y el margen`() {
+        val d = duelo(EN_CURSO)
+        assertFalse(ReglasDuelo.tiempoAgotado(d, d.actualizadoEnMs + 360_000 + 15_000, 360_000))
+        assertTrue(ReglasDuelo.tiempoAgotado(d, d.actualizadoEnMs + 360_000 + 15_001, 360_000))
+        assertEquals(d.retador, ReglasDuelo.claveGanador(d, Actor.RETADOR))
+        assertEquals("empate", ReglasDuelo.claveGanador(d, null))
     }
 
     @Test

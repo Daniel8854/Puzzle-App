@@ -22,5 +22,7 @@ object Nube {
         const val SOLICITUDES = "solicitudes"
         const val AMIGOS = "amigos"
         const val DUELOS = "duelos"
+        const val RESULTADOS = "resultados"
+        const val PARTIDAS = "partidas"
     }
 }

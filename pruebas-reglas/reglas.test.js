@@ -350,3 +350,87 @@ test('no cuentan fotos propias, partidas de otro, ni temporadas o fechas que no 
   await assertFails(setDoc(doc(bob(), 'partidas/bob_123'), p));
   await assertFails(subir(invitado(), p));
 });
+
+// ---------- Fin del duelo (T-80) ----------
+
+/** Duelo 4×4 en curso que empezó hace [hace] ms. */
+function dueloEnCurso(hace = 60000) {
+  return dueloAntiguo('en_curso', hace);
+}
+/** 4×4 completado: 2000 − 1·s − 1,5·mov − 100·pistas. */
+function resultado(tiempoMs, movimientos = 2, cambios = {}) {
+  const registro = movimientos === 0 ? '' : Array.from({ length: movimientos }, (_, i) => `1@${i === movimientos - 1 ? tiempoMs : 100 * (i + 1)}`).join(';');
+  const completada = cambios.completada ?? true;
+  const puntos = completada ? Math.max(0, Math.floor(2000 - tiempoMs / 1000 - 1.5 * movimientos - 100 * (cambios.pistas ?? 0))) : 0;
+  return { completada, movimientos, tiempoMs, pistas: 0, puntos, registro, subidoEn: serverTimestamp(), ...cambios };
+}
+const subirResultado = (db, uid, r) => setDoc(doc(db, `duelos/d1/resultados/${uid}`), r);
+function cerrar(db, ganador, motivo, conResultado) {
+  const lote = writeBatch(db);
+  if (conResultado) lote.set(doc(db, `duelos/d1/resultados/${conResultado.uid}`), conResultado.r);
+  lote.update(doc(db, 'duelos/d1'), { estado: 'finalizado', motivo, ganador, actualizadoEn: serverTimestamp() });
+  return lote.commit();
+}
+
+test('cada jugador sube un resultado válido una sola vez y solo los dos lo ven', async () => {
+  await dueloEnCurso();
+  await assertFails(subirResultado(alicia(), 'alicia', resultado(72000, 2, { puntos: 1999 })));
+  await assertFails(subirResultado(alicia(), 'bob', resultado(72000)));
+  await assertFails(subirResultado(alicia(), 'alicia', resultado(400000)));
+  await assertSucceeds(subirResultado(alicia(), 'alicia', resultado(72000)));
+  await assertFails(subirResultado(alicia(), 'alicia', resultado(50000)));
+  await assertSucceeds(getDoc(doc(bob(), 'duelos/d1/resultados/alicia')));
+  await assertFails(getDoc(doc(carlos(), 'duelos/d1/resultados/alicia')));
+});
+
+test('al subir el segundo resultado se cierra con el ganador que corresponde (RF-30)', async () => {
+  await dueloEnCurso();
+  await subirResultado(alicia(), 'alicia', resultado(72000));
+  const deBob = { uid: 'bob', r: resultado(80000) };
+  await assertFails(cerrar(bob(), 'bob', 'victoria', deBob));
+  await assertFails(cerrar(bob(), 'empate', 'empate', deBob));
+  await assertSucceeds(cerrar(bob(), 'alicia', 'victoria', deBob));
+});
+
+test('con los mismos puntos gana el menor tiempo y si todo es igual es empate', async () => {
+  await dueloEnCurso();
+  // Alicia: 70 s y 4 mov = 1924; Bob: 71 s y 2 mov = 1926 → gana Bob por puntos.
+  await subirResultado(alicia(), 'alicia', resultado(70000, 4));
+  await assertSucceeds(cerrar(bob(), 'bob', 'victoria', { uid: 'bob', r: resultado(71000, 2) }));
+});
+
+test('empate exacto entre dos completados', async () => {
+  await dueloEnCurso();
+  await subirResultado(alicia(), 'alicia', resultado(72000));
+  await assertFails(cerrar(bob(), 'alicia', 'victoria', { uid: 'bob', r: resultado(72000) }));
+  await assertSucceeds(cerrar(bob(), 'empate', 'empate', { uid: 'bob', r: resultado(72000) }));
+});
+
+test('quien completa gana aunque tenga menos puntos, y si nadie completa es empate', async () => {
+  await dueloEnCurso();
+  await subirResultado(alicia(), 'alicia', resultado(300000, 2, { completada: false }));
+  await assertSucceeds(cerrar(bob(), 'bob', 'victoria', { uid: 'bob', r: resultado(350000) }));
+});
+
+test('sin el resultado del rival solo se cierra cuando se acaba el tiempo', async () => {
+  await dueloEnCurso();
+  await subirResultado(alicia(), 'alicia', resultado(72000));
+  await assertFails(cerrar(alicia(), 'alicia', 'victoria'));
+  await dueloEnCurso(360000 + 16000);
+  await assertSucceeds(cerrar(alicia(), 'alicia', 'victoria'));
+});
+
+test('quien abandona le da la victoria al otro, pero no después de completar', async () => {
+  await dueloEnCurso();
+  await assertFails(cerrar(bob(), 'bob', 'abandono'));
+  await assertFails(cerrar(carlos(), 'alicia', 'abandono'));
+  await assertSucceeds(cerrar(bob(), 'alicia', 'abandono'));
+});
+
+test('no se abandona después de completar ni se sube resultado a un duelo cerrado', async () => {
+  await dueloEnCurso();
+  await subirResultado(bob(), 'bob', resultado(72000));
+  await assertFails(cerrar(bob(), 'alicia', 'abandono'));
+  await assertSucceeds(cerrar(alicia(), 'bob', 'abandono'));
+  await assertFails(subirResultado(alicia(), 'alicia', resultado(72000)));
+});
