@@ -18,13 +18,18 @@ data class ResultadoLocal(
     val movimientos: Int,
     val tiempoMs: Long,
     val fechaMs: Long,
+    /** Imagen jugada, para no repetirla en las siguientes partidas (T-30). */
     @ColumnInfo(defaultValue = "") val imagenId: String = "",
+    /** Puntos según la fórmula de SRS 3.2.3 (T-32). */
     @ColumnInfo(defaultValue = "0") val puntos: Int = 0,
     @ColumnInfo(defaultValue = "0") val pistas: Int = 0,
+    /** Las partidas con fotos propias no tienen récord ni suman al ranking. */
     @ColumnInfo(defaultValue = "0") val fotoPropia: Boolean = false,
+    /** Piezas en su lugar al terminar: la «mejor marca» de Contrarreloj (T-31). */
     @ColumnInfo(defaultValue = "0") val piezasEnSuLugar: Int = 0
 )
 
+/** Mejor puntaje de una dificultad (T-32). */
 data class RecordDificultad(val dificultad: Int, val puntos: Int)
 
 @Entity(tableName = "partida_en_curso")
@@ -33,14 +38,18 @@ data class PartidaGuardada(
     val modo: String,
     val imagenId: String,
     val tamano: Int,
+    // Casillas separadas por comas.
     val casillas: String,
     val movimientos: Int,
     val tiempoMs: Long,
     val limiteMs: Long?,
+    /** Semilla de la mezcla: con ella se rehace el camino que usan las pistas (T-26, T-27). */
     @ColumnInfo(defaultValue = "0") val semilla: Long = 0,
     @ColumnInfo(defaultValue = "0") val pistas: Int = 0,
+    /** Movimientos hechos, con el formato de RegistroMovimientos (T-72). */
     @ColumnInfo(defaultValue = "") val registro: String = ""
 ) {
+    /** La partida queda en pausa: el reloj vuelve a correr al reanudarla. */
     fun aPartida(): Partida = Partida(
         tablero = Tablero.desde(tamano, casillas.split(",").map { it.trim().toInt() }),
         movimientos = movimientos,
@@ -82,7 +91,14 @@ data class FotoPropia(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val cuentaId: String,
     val rutaLocal: String,
+    // null mientras la foto no se recorta.
     val rutaRecorte: String? = null,
+    /** Tamaño del tablero: 3, 4 o 5 (la dificultad del puzzle, T-48). */
     val cuadricula: Int = 3,
-    val fechaMs: Long
+    val fechaMs: Long,
+    /** Nombre del puzzle (1 a 30 caracteres, RF-36). */
+    @ColumnInfo(defaultValue = "") val nombre: String = "",
+    @ColumnInfo(defaultValue = "clasico") val modo: String = "clasico",
+    /** Ya se creó el puzzle con nombre y aparece en Mis fotos (T-48). */
+    @ColumnInfo(defaultValue = "0") val guardado: Boolean = false
 )

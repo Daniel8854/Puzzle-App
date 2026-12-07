@@ -10,6 +10,8 @@ import androidx.exifinterface.media.ExifInterface
 import co.edu.univalle.puzzle.datos.local.BaseDatosPuzzle
 import co.edu.univalle.puzzle.datos.local.FotoPropia
 import co.edu.univalle.puzzle.datos.local.SesionLocal
+import co.edu.univalle.puzzle.datos.progreso.PREFIJO_FOTO
+import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -108,6 +110,12 @@ class RepositorioFotos(context: Context) : AlmacenFotos {
         }
 
     suspend fun actualizar(foto: FotoPropia) = dao.actualizar(foto)
+
+    /** El id con que la partida identifica una foto propia: «foto:7» (T-48). */
+    fun idDeJuego(foto: FotoPropia) = "$PREFIJO_FOTO${foto.id}"
+
+    suspend fun porIdDeJuego(imagenId: String): FotoPropia? =
+        imagenId.removePrefix(PREFIJO_FOTO).toLongOrNull()?.takeIf { esFotoPropia(imagenId) }?.let { porId(it) }
 
     private fun comprimir(origen: Uri): ByteArray {
         val resolver = app.contentResolver

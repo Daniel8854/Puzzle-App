@@ -7,6 +7,9 @@ import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
 import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
+import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
+import co.edu.univalle.puzzle.datos.fotos.RepositorioFotos
+import co.edu.univalle.puzzle.datos.catalogo.Ubicacion
 import co.edu.univalle.puzzle.motor.ResultadoPartida
 
 /**
@@ -25,14 +28,26 @@ fun interface RegistroResultados {
     suspend fun registrar(modo: String, dificultad: Int, imagenId: String, resultado: ResultadoPartida): ResumenPartida
 }
 
-/** Catálogo real: el repositorio de T-71. */
+/**
+ * Catálogo real: el repositorio de T-71. Las fotos propias («foto:7») se buscan en Mis fotos (T-48)
+ * y nunca se listan en [todas], así no salen en la imagen automática ni en los duelos (RNF-15).
+ */
 fun catalogoJuego(context: Context): CatalogoJuego {
     val repositorio = RepositorioCatalogo(context.applicationContext)
+    val fotos = RepositorioFotos(context.applicationContext)
     return object : CatalogoJuego {
         override suspend fun todas() = repositorio.todas()
         override suspend fun descargar(imagen: ImagenCatalogo) = repositorio.descargar(imagen)
-        override suspend fun buscarLocal(id: String) = repositorio.buscarLocal(id)
-        override suspend fun cargar(imagen: ImagenCatalogo) = repositorio.cargar(imagen)?.asImageBitmap()
+        override suspend fun buscarLocal(id: String): ImagenCatalogo? {
+            if (!esFotoPropia(id)) return repositorio.buscarLocal(id)
+            val foto = fotos.porIdDeJuego(id) ?: return null
+            return ImagenCatalogo(id, foto.nombre.ifBlank { "Mi foto" }, "", "", "", Ubicacion.DESCARGADA, foto.rutaRecorte ?: foto.rutaLocal)
+        }
+        override suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap? {
+            if (!esFotoPropia(imagen.id)) return repositorio.cargar(imagen)?.asImageBitmap()
+            val foto = fotos.porIdDeJuego(imagen.id) ?: return null
+            return fotos.cargarParaJugar(foto)?.asImageBitmap()
+        }
     }
 }
 
