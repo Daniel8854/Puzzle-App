@@ -27,7 +27,10 @@ object Rutas {
     // Amigos y secciones en línea
     const val AMIGOS = "amigos"
     const val MIS_AMIGOS = "mis_amigos"
+    /** Mis duelos (17): también la abre la notificación de un desafío. */
     const val DUELO = "duelo"
+    const val CREAR_DESAFIO = "crear_desafio"
+    const val DESAFIO = "desafio/{dueloId}"
     const val SALA_DUELO = "sala_duelo/{dueloId}"
     const val RANKING = "ranking"
     const val PERFIL = "perfil"
@@ -42,4 +45,6 @@ object Rutas {
     fun nuevoPuzzle(fotoId: Long) = "nuevo_puzzle/$fotoId"
 
     fun salaDuelo(dueloId: String) = "sala_duelo/${Uri.encode(dueloId)}"
+
+    fun desafio(dueloId: String) = "desafio/${Uri.encode(dueloId)}"
 }
