@@ -6,6 +6,7 @@ import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.TrofeosDuelo
 import co.edu.univalle.puzzle.dominio.partidas.PartidaNube
+
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
 import co.edu.univalle.puzzle.dominio.ranking.TotalTemporada
 import com.google.firebase.firestore.DocumentSnapshot
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -69,6 +71,27 @@ class RankingNube {
             tx.set(total, campos(uid, nuevo, TotalTemporada.origenDuelo(dueloId)))
             tx.set(marca, mapOf("uid" to uid))
         }.await()
+    }
+
+    /**
+     * Tabla de una temporada ordenada como pide SRS 3.2.6: por puntos (Global) o por trofeos (Duelos
+     * VS) y, con el mismo total, quien llegó primero. Con [Temporada.anterior] se lee la archivada (T-56).
+     */
+    suspend fun tabla(temporada: String, porTrofeos: Boolean, limite: Long = 100): List<Posicion> {
+        val campo = if (porTrofeos) "trofeos" else "puntos"
+        val filas = db.collection(Colecciones.TEMPORADAS).document(temporada).collection(Colecciones.JUGADORES)
+            .orderBy(campo, Query.Direction.DESCENDING)
+            .orderBy("alcanzadoEn", Query.Direction.ASCENDING)
+            .limit(limite)
+            .get().await().documents
+            .map { d ->
+                FilaRanking(
+                    d.getString("uid") ?: d.id,
+                    d.getLong(campo)?.toInt() ?: 0,
+                    d.getTimestamp("alcanzadoEn")?.toDate()?.time ?: 0
+                )
+            }
+        return Clasificacion.ordenar(filas)
     }
 
     private fun leer(d: DocumentSnapshot) = TotalTemporada(

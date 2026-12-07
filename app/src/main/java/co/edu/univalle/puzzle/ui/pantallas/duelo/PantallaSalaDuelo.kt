@@ -19,7 +19,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,9 +45,10 @@ import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
 /**
  * Pantalla 16 · VS · Sala de espera (T-36, RF-24). El retador espera la respuesta con la cuenta de
  * 2 minutos y puede cancelar. Si el desafío se rechaza, se cancela o vence, se ve «Desafío cancelado».
+ * Cuando los dos están en la sala, la 16b cuenta 3-2-1 y abre el tablero (T-38, RF-26).
  */
 @Composable
-fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit) {
+fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit, alEmpezar: (dueloId: String) -> Unit = {}) {
     val context = LocalContext.current
     val vm: SalaDueloViewModel = viewModel(key = "sala-$dueloId", factory = SalaDueloViewModel.fabrica(dueloId, fuenteDuelos(context)))
     val e by vm.estado.collectAsStateWithLifecycle()
@@ -52,6 +59,12 @@ fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit) {
         alSalir()
     }
     BackHandler(onBack = salir)
+
+    // T-38 (RF-26): cuenta 3-2-1 y se habilita el tablero.
+    e.empiezaEnMs?.let { empieza ->
+        CuentaRegresiva(e.rival, duelo?.dificultad ?: 4, empieza, alTerminar = { alEmpezar(dueloId) })
+        return
+    }
 
     if (e.cancelado != null) {
         AlertDialog(
@@ -97,6 +110,54 @@ fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit) {
             )
         }
         BotonSecundario(if (e.soyRetador) "Cancelar desafío" else "Salir de la sala", salir)
+    }
+}
+
+/** 16b · VS · Cuenta regresiva. */
+@Composable
+private fun CuentaRegresiva(rival: JugadorEncontrado?, dificultad: Int, empiezaEnMs: Long, alTerminar: () -> Unit) {
+    var segundos by remember { mutableIntStateOf(3) }
+    LaunchedEffect(empiezaEnMs) {
+        while (true) {
+            val falta = empiezaEnMs - System.currentTimeMillis()
+            if (falta <= 0) break
+            segundos = ((falta + 999) / 1000).toInt()
+            delay(minOf(falta, 100))
+        }
+        alTerminar()
+    }
+    BackHandler {}
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF2B2740)).systemBarsPadding().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+    ) {
+        Text("DUELO EN VIVO · ${dificultad}×$dificultad", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AvatarDuelo(JugadorEncontrado("", "Tú", 0), 56.dp)
+                Text("Tú", color = Color.White)
+                Text("Listo ✓", color = VerdeDuelo, style = MaterialTheme.typography.labelSmall)
+            }
+            Text("VS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AvatarDuelo(rival, 56.dp)
+                Text(rival?.nombre?.substringBefore(' ') ?: "Rival", color = Color.White)
+                Text("Listo ✓", color = VerdeDuelo, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Text("$segundos", color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)
+        Text("¡Prepárate!", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Los dos reciben la misma imagen y el mismo tablero.", color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.1f)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("Reglas rápidas", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("• Desliza piezas solo hacia el espacio vacío", color = Color.White)
+            Text("• Más rápido y menos movimientos = más puntos", color = Color.White)
+            Text("• Sin pausa: el reloj corre para los dos", color = Color.White)
+        }
     }
 }
 

@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -56,6 +57,31 @@ class SalaDueloViewModelTest {
         advanceUntilIdle()
         assertEquals(MotivoDuelo.SIN_RESPUESTA, fuente.cambios.single().third)
         assertEquals("Luis no respondió a tiempo.", vm.estado.value.cancelado)
+    }
+
+    @Test
+    fun `al aceptar el retador empieza el duelo y los dos cuentan 3 segundos T-38`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(desafio))
+        val vm = SalaDueloViewModel("d1", fuente, { ahora }, pulsos)
+        advanceUntilIdle()
+        ahora = 20_000
+        fuente.duelosFlujo.value = listOf(desafio.copy(estado = EstadoDuelo.SALA))
+        advanceUntilIdle()
+        assertEquals(EstadoDuelo.EN_CURSO, fuente.cambios.single().second)
+        assertEquals(23_000L, vm.estado.value.empiezaEnMs)
+    }
+
+    @Test
+    fun `el retado no cambia el estado y cuenta al ver el duelo en curso`() = runTest(despachador) {
+        val recibido = desafio.copy(retador = "luis", retado = "ana", estado = EstadoDuelo.SALA)
+        val fuente = FuenteDuelosFalsa(duelos = listOf(recibido))
+        val vm = SalaDueloViewModel("d1", fuente, { ahora }, pulsos)
+        advanceUntilIdle()
+        assertTrue(fuente.cambios.isEmpty())
+        assertNull(vm.estado.value.empiezaEnMs)
+        fuente.duelosFlujo.value = listOf(recibido.copy(estado = EstadoDuelo.EN_CURSO))
+        advanceUntilIdle()
+        assertEquals(3_000L, vm.estado.value.empiezaEnMs)
     }
 
     @Test

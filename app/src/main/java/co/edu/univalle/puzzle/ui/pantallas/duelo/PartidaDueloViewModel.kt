@@ -1,0 +1,177 @@
+package co.edu.univalle.puzzle.ui.pantallas.duelo
+
+import android.content.Context
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import co.edu.univalle.puzzle.datos.duelo.CierreDuelo
+import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
+import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.Desafios
+import co.edu.univalle.puzzle.dominio.duelo.Duelo
+import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
+import co.edu.univalle.puzzle.dominio.duelo.ReglasDuelo
+import co.edu.univalle.puzzle.dominio.duelo.TrofeosDuelo
+import co.edu.univalle.puzzle.motor.FinPartida
+import co.edu.univalle.puzzle.motor.Mezclado
+import co.edu.univalle.puzzle.motor.Partida
+import co.edu.univalle.puzzle.motor.Puntaje
+import co.edu.univalle.puzzle.motor.ResultadoPartida
+import co.edu.univalle.puzzle.motor.TableroInicial
+import co.edu.univalle.puzzle.ui.pantallas.modos.CatalogoJuego
+import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Cómo termina el duelo en la nube (T-80). Interfaz para probar sin Firestore. */
+interface CierreDeDuelo {
+    suspend fun terminar(duelo: Duelo, uid: String, resultado: ResultadoPartida)
+    suspend fun abandonar(duelo: Duelo, uid: String)
+    suspend fun cerrarPorTiempo(duelo: Duelo)
+}
+
+enum class FaseDuelo { CARGANDO, JUGANDO, ENVIANDO, ESPERANDO_RIVAL, TERMINADO }
+
+data class EstadoPartidaDuelo(
+    val fase: FaseDuelo = FaseDuelo.CARGANDO,
+    val duelo: Duelo? = null,
+    val rival: JugadorEncontrado? = null,
+    /** El mismo tablero para los dos: imagen, dificultad y semilla del duelo (RF-25). */
+    val mezclado: Mezclado? = null,
+    val imagen: ImageBitmap? = null,
+    val limiteMs: Long = 0,
+    val miResultado: ResultadoPartida? = null,
+    val misPuntos: Int = 0,
+    /** Tiempo que le queda al rival, para la pantalla 27. */
+    val restanteRivalMs: Long = 0,
+    val error: String? = null
+)
+
+/**
+ * Arranque del duelo (T-38, RF-25, RF-26): al terminar la cuenta 3-2-1 los dos juegan el mismo
+ * tablero con el límite de tiempo de la dificultad. Al terminar se sube el resultado (T-80) y se
+ * espera al rival (27); el resultado del duelo llega cuando los dos terminan o vence el límite.
+ */
+class PartidaDueloViewModel(
+    private val id: String,
+    private val fuente: FuenteDuelos,
+    private val catalogo: CatalogoJuego,
+    private val cierre: CierreDeDuelo,
+    private val reloj: () -> Long = System::currentTimeMillis,
+    pulsos: Flow<Unit> = cadaSegundo()
+) : ViewModel() {
+    private val _estado = MutableStateFlow(EstadoPartidaDuelo())
+    val estado: StateFlow<EstadoPartidaDuelo> = _estado.asStateFlow()
+    private val yo: String? = fuente.miUid()
+    private var empezoEnMs = 0L
+    private var cerrando = false
+
+    init {
+        viewModelScope.launch {
+            fuente.duelo(id).collect { d ->
+                if (d == null) return@collect
+                if (_estado.value.duelo == null) preparar(d)
+                _estado.update { e ->
+                    val fase = if (d.estado == EstadoDuelo.FINALIZADO || d.estado == EstadoDuelo.CANCELADO) FaseDuelo.TERMINADO else e.fase
+                    e.copy(duelo = d, fase = fase)
+                }
+            }
+        }
+        viewModelScope.launch { pulsos.collect { revisarLimite() } }
+    }
+
+    private suspend fun preparar(d: Duelo) {
+        val nivel = Desafios.nivel(d.dificultad)
+        val mezclado = runCatching { TableroInicial.generar(d.dificultad, d.semilla) }.getOrNull()
+        empezoEnMs = reloj()
+        _estado.update {
+            it.copy(
+                mezclado = mezclado,
+                limiteMs = Partida.limiteContrarreloj(nivel),
+                fase = if (it.fase == FaseDuelo.CARGANDO) FaseDuelo.JUGANDO else it.fase
+            )
+        }
+        val rival = runCatching { fuente.jugador(if (d.retador == yo) d.retado else d.retador) }.getOrNull()
+        _estado.update { it.copy(rival = rival) }
+        val img = runCatching { catalogo.buscarLocal(d.imagenId)?.let { catalogo.cargar(it) } }.getOrNull()
+        _estado.update { it.copy(imagen = img) }
+    }
+
+    /** La llama el tablero al completar o al agotarse el tiempo: sube el resultado (T-80). */
+    fun terminar(resultado: ResultadoPartida) {
+        val d = _estado.value.duelo ?: return
+        val uid = yo ?: return
+        val puntos = if (resultado.fin == FinPartida.COMPLETADA) Puntaje.de(d.dificultad, resultado) else 0
+        _estado.update { it.copy(fase = FaseDuelo.ENVIANDO, miResultado = resultado, misPuntos = puntos, error = null) }
+        viewModelScope.launch {
+            val ok = runCatching { cierre.terminar(d, uid, resultado) }.isSuccess
+            _estado.update {
+                when {
+                    it.fase == FaseDuelo.TERMINADO -> it
+                    ok -> it.copy(fase = FaseDuelo.ESPERANDO_RIVAL)
+                    else -> it.copy(fase = FaseDuelo.ENVIANDO, error = "No se pudo enviar tu resultado. Revisa tu conexión.")
+                }
+            }
+        }
+    }
+
+    /** Reintenta subir el resultado si falló la conexión. */
+    fun reintentar() = _estado.value.miResultado?.let(::terminar)
+
+    /** «Abandonar duelo» (RF-29, 08d): el rival gana de inmediato. */
+    fun abandonar() {
+        val d = _estado.value.duelo ?: return
+        val uid = yo ?: return
+        viewModelScope.launch {
+            val ok = runCatching { cierre.abandonar(d, uid) }.isSuccess
+            if (!ok) _estado.update { it.copy(error = "No se pudo abandonar. Revisa tu conexión.") }
+        }
+    }
+
+    /** Si el rival no sube su resultado antes del límite, cualquiera cierra el duelo (T-80). */
+    private fun revisarLimite() {
+        val e = _estado.value
+        val d = e.duelo ?: return
+        val restante = (empezoEnMs + e.limiteMs - reloj()).coerceAtLeast(0)
+        _estado.update { it.copy(restanteRivalMs = restante) }
+        if (e.fase != FaseDuelo.ESPERANDO_RIVAL || cerrando) return
+        if (!ReglasDuelo.tiempoAgotado(d, reloj(), e.limiteMs)) return
+        cerrando = true
+        viewModelScope.launch {
+            runCatching { cierre.cerrarPorTiempo(d) }
+            cerrando = false
+        }
+    }
+
+    /** Trofeos ganados en este duelo (SRS 3.2.4). */
+    fun trofeos(): Int = _estado.value.duelo?.let { d -> yo?.let { TrofeosDuelo.para(it, d) } } ?: 0
+
+    fun soyGanador(): Boolean? {
+        val d = _estado.value.duelo ?: return null
+        return when (d.ganador) {
+            null, ReglasDuelo.EMPATE -> null
+            else -> d.ganador == yo
+        }
+    }
+
+    companion object {
+        fun fabrica(id: String, context: Context, fuente: FuenteDuelos): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val nube = CierreDuelo()
+                val cierre = object : CierreDeDuelo {
+                    override suspend fun terminar(duelo: Duelo, uid: String, resultado: ResultadoPartida) = nube.terminar(duelo, uid, resultado)
+                    override suspend fun abandonar(duelo: Duelo, uid: String) = nube.abandonar(duelo, uid)
+                    override suspend fun cerrarPorTiempo(duelo: Duelo) = nube.cerrarPorTiempo(duelo)
+                }
+                PartidaDueloViewModel(id, fuente, catalogoJuego(context), cierre)
+            }
+        }
+    }
+}

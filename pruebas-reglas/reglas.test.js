@@ -509,3 +509,31 @@ test('cada uno borra sus totales y marcas al eliminar la cuenta', async () => {
   await assertSucceeds(deleteDoc(doc(bob(), `temporadas/${t}/jugadores/bob/contados/d1`)));
   await assertSucceeds(deleteDoc(doc(bob(), `temporadas/${t}/jugadores/bob`)));
 });
+
+// ---------- Cierre mensual de temporada (T-56) ----------
+
+test('una temporada cerrada no recibe partidas ni trofeos, pero se puede consultar', async () => {
+  // Una partida del mes pasado que se sube hoy ya no suma.
+  const mesPasado = Date.now() - 40 * 24 * 3600 * 1000;
+  const vieja = partida({ jugadaEn: mesPasado, temporada: mesColombia(mesPasado) });
+  await assertFails(partidaConTotal(bob(), vieja, 809));
+  await assertFails(subir(bob(), vieja));
+  // Lo archivado se sigue leyendo como temporada anterior.
+  await entorno.withSecurityRulesDisabled((ctx) => setDoc(
+    doc(ctx.firestore(), `temporadas/${mesColombia(mesPasado)}/jugadores/alicia`),
+    { uid: 'alicia', puntos: 5000, trofeos: 90, origen: 'partida:x', alcanzadoEn: Timestamp.fromMillis(mesPasado) },
+  ));
+  await assertSucceeds(getDoc(doc(bob(), `temporadas/${mesColombia(mesPasado)}/jugadores/alicia`)));
+  await assertFails(updateDoc(doc(alicia(), `temporadas/${mesColombia(mesPasado)}/jugadores/alicia`), { puntos: 9999 }));
+});
+
+test('los trofeos de un duelo que terminó el mes pasado ya no se suman', async () => {
+  await entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'duelos/d1'), {
+    retador: 'alicia', retado: 'bob', estado: 'finalizado', motivo: 'abandono', ganador: 'bob', dificultad: 4,
+    imagenId: 'img1', semilla: 1, creadoEn: Timestamp.fromMillis(Date.now() - 40 * 86400000),
+    actualizadoEn: Timestamp.fromMillis(Date.now() - 40 * 86400000),
+  }));
+  const anterior = mesColombia(Date.now() - 40 * 86400000);
+  await assertFails(trofeos(bob(), anterior, 30));
+  await assertFails(trofeos(bob(), mesColombia(Date.now()), 30));
+});
