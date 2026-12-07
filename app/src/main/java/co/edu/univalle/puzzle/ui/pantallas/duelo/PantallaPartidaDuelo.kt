@@ -25,6 +25,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
+import co.edu.univalle.puzzle.dominio.duelo.TipoAviso
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -146,15 +153,28 @@ private fun Tablero(
             conexionRival = e.senalRival.conexion,
             alCerrar = alAbandonar
         )
+        // T-74: 08 · avance del rival, 08b · rival sin conexión con «Esperando rival» y 15 s, 08c · sin conexión.
+        val aviso = ActividadRival.aviso(nombreRival, e.avanceRival, e.senalRival, e.senalPropia, e.ahoraMs - e.rivalVistoEnMs)
+        val colorAviso = when (aviso.tipo) {
+            TipoAviso.RIVAL_JUGANDO -> VerdeDuelo
+            TipoAviso.RIVAL_SIN_SENAL -> NaranjaDuelo
+            TipoAviso.SIN_CONEXION -> RojoDuelo
+        }
         TarjetaDuelo {
             Text("Actividad del rival", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(VerdeDuelo))
-                Text(ActividadRival.texto(nombreRival, e.avanceRival), modifier = Modifier.weight(1f))
-                if (e.avanceRival != null) {
+            Row(
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(colorAviso))
+                Text(aviso.texto, modifier = Modifier.weight(1f), fontWeight = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) FontWeight.Normal else FontWeight.SemiBold)
+                aviso.detalle?.let {
                     Text(
-                        ActividadRival.hace(e.ahoraMs - e.rivalVistoEnMs),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) MaterialTheme.colorScheme.onSurfaceVariant else colorAviso,
+                        fontWeight = if (aviso.tipo == TipoAviso.RIVAL_SIN_SENAL) FontWeight.Bold else FontWeight.Normal
                     )
                 }
             }
@@ -186,8 +206,15 @@ private fun Tablero(
                 colorIcono = NaranjaDuelo.copy(alpha = 0.25f),
                 alTocar = vm::pedirPista
             )
-            Herramienta("⚑", "Abandonar duelo", "Gana tu rival", habilitada = !p.terminada, alTocar = alAbandonar)
         }
+        // T-74 (RF-29): «Abandonar duelo» pide confirmación (08d) y el rival gana de inmediato.
+        OutlinedButton(
+            onClick = alAbandonar,
+            enabled = !p.terminada,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, RojoDuelo),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text("Abandonar duelo", color = RojoDuelo, fontWeight = FontWeight.SemiBold) }
     }
 }
 

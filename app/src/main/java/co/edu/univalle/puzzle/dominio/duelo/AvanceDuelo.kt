@@ -38,4 +38,24 @@ object ActividadRival {
 
     /** Envío del avance: como mucho uno cada este tiempo, para no gastar escrituras (plan Spark). */
     const val ENVIO_MIN_MS = 300L
+
+    /**
+     * Qué dice la tarjeta «Actividad del rival» (T-74): sin conexión propia (08c), el rival sin señal
+     * con la cuenta de 15 s de «Esperando rival» (08b, RF-28) o su avance normal (08). El tablero
+     * nunca se bloquea: el duelo continúa.
+     */
+    fun aviso(nombre: String, avance: AvanceDuelo?, rival: EstadoSenal, propia: EstadoSenal, haceMs: Long): AvisoActividad =
+        when {
+            propia.conexion != Conexion.CONECTADO ->
+                AvisoActividad(TipoAviso.SIN_CONEXION, "Sin conexión · tu jugada se enviará al volver", "↻")
+            rival.conexion == Conexion.SIN_SENAL ->
+                AvisoActividad(TipoAviso.RIVAL_SIN_SENAL, "Rival sin conexión · duelo continúa", "Esperando rival · ${rival.restanteS} s")
+            rival.conexion == Conexion.VENCIDA ->
+                AvisoActividad(TipoAviso.RIVAL_SIN_SENAL, "$nombre no volvió a tiempo", "Cerrando el duelo…")
+            else -> AvisoActividad(TipoAviso.RIVAL_JUGANDO, texto(nombre, avance), avance?.let { hace(haceMs) })
+        }
 }
+
+enum class TipoAviso { RIVAL_JUGANDO, RIVAL_SIN_SENAL, SIN_CONEXION }
+
+data class AvisoActividad(val tipo: TipoAviso, val texto: String, val detalle: String?)
