@@ -130,5 +130,13 @@ class CuentaViewModelTest {
             rutas
         )
         assertEquals(listOf("usuarios/x"), documentosABorrar("x", null, null, emptyList(), emptyList(), emptyList()))
+        // T-83: las marcas de duelos se borran antes que su total de temporada.
+        assertEquals(
+            listOf("temporadas/2025-12/jugadores/x/contados/d1", "temporadas/2025-12/jugadores/x", "partidas/x_1", "usuarios/x"),
+            documentosABorrar(
+                "x", null, null, emptyList(), emptyList(), emptyList(),
+                listOf("partidas/x_1", "temporadas/2025-12/jugadores/x", "temporadas/2025-12/jugadores/x/contados/d1")
+            )
+        )
     }
 }

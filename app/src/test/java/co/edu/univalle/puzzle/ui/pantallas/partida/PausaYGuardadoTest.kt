@@ -23,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/** T-26: pausa, reinicio y guardado para continuar la partida después (RF-14, RF-17, RNF-11). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PausaYGuardadoTest {
 
@@ -45,7 +46,7 @@ class PausaYGuardadoTest {
 
     private fun entorno(guardadas: Guardadas, continuar: Boolean = false, semillas: Iterator<Long> = generateSequence(1L) { it + 1 }.iterator()) =
         EntornoPartidaViewModel(
-            "gato", "clasico", 3, SinCatalogo, { _, _, _, r -> ResumenPartida(r, 0, false) },
+            "gato", "clasico", 3, SinCatalogo, { _, _, _, _, r -> ResumenPartida(r, 0, false) },
             continuar = continuar, guardadas = guardadas, nuevaSemilla = { semillas.next() }
         )
 
@@ -71,13 +72,13 @@ class PausaYGuardadoTest {
         advanceUntilIdle()
 
         val segunda = entorno(guardadas, continuar = true)
-        assertNull(segunda.estado.value.inicio)
+        assertNull(segunda.estado.value.inicio) // mientras se busca la guardada
         advanceUntilIdle()
         val retomada = segunda.estado.value.inicio!!
         assertEquals(inicio.semilla, retomada.semilla)
         val r = retomada.restaurada!!
         assertEquals(1, r.movimientos)
-        assertEquals(10_000, r.tiempoMs(99_000))
+        assertEquals(10_000, r.tiempoMs(99_000)) // sigue en pausa hasta que se reanude
         assertEquals(partida.tablero, r.tablero)
         assertEquals(partida.registro, r.registro)
         assertTrue(r.enPausa)

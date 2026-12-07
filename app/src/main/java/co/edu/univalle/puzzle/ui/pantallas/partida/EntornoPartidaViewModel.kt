@@ -152,7 +152,8 @@ class EntornoPartidaViewModel(
     fun terminar(resultado: ResultadoPartida) {
         viewModelScope.launch {
             // Si no se pudo guardar, igual se muestran los puntos de la partida (sin récord).
-            val resumen = runCatching { registro.registrar(modo, dificultad, imagenId, resultado) }
+            val semilla = _estado.value.inicio?.semilla ?: 0L
+            val resumen = runCatching { registro.registrar(modo, dificultad, imagenId, semilla, resultado) }
                 .getOrElse { ResumenPartida(resultado, Puntaje.de(dificultad, resultado), nuevoRecord = false) }
             _estado.update { it.copy(final = resumen) }
         }

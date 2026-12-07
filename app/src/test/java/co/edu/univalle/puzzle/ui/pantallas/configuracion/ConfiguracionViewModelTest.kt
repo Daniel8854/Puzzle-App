@@ -86,7 +86,7 @@ class ConfiguracionViewModelTest {
             override suspend fun buscarLocal(id: String): ImagenCatalogo? = null
             override suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap? = null
         }
-        val vm = EntornoPartidaViewModel("gato", "clasico", 3, catalogo, { _, _, _, r -> ResumenPartida(r, 0, false) }, preferencias = preferencias)
+        val vm = EntornoPartidaViewModel("gato", "clasico", 3, catalogo, { _, _, _, _, r -> ResumenPartida(r, 0, false) }, preferencias = preferencias)
         advanceUntilIdle()
         assertTrue(vm.estado.value.preferencias.flechasAyuda)
         preferencias.value = Preferencias(flechasAyuda = false, vibracion = false)

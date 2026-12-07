@@ -7,8 +7,9 @@ package co.edu.univalle.puzzle.dominio.duelo
  *       │                    │                         │
  *       └──rechazar/cancelar/2 min──▶ CANCELADO ◀──30 s─┘ (sala)
  *
- * FINALIZADO y CANCELADO son finales. El paso a FINALIZADO lo define la tarjeta que valida los
- * resultados; mientras tanto las reglas de Firestore no se lo permiten a ningún jugador (RNF-16).
+ * FINALIZADO y CANCELADO son finales. Con el plan Spark no hay servidor: cualquiera de los dos pasa
+ * el duelo a FINALIZADO, y las reglas de Firestore solo lo aceptan con el ganador que sale de los
+ * resultados guardados, o por abandono (T-80, RNF-16).
  */
 enum class EstadoDuelo(val clave: String) {
     ESPERANDO("esperando"),
@@ -39,12 +40,13 @@ enum class MotivoDuelo(val clave: String) {
 /** Quién hace el cambio de estado. */
 enum class Actor { RETADOR, RETADO, SERVIDOR }
 
-/** Resultado de un jugador en el duelo. */
+/** Resultado de un jugador en el duelo, con sus puntos de la fórmula de SRS 3.2.3. */
 data class ResultadoDuelo(
     val completado: Boolean,
     val tiempoMs: Long,
     val movimientos: Int,
-    val piezasEnSuLugar: Int
+    val piezasEnSuLugar: Int,
+    val puntos: Int = 0
 )
 
 /**
@@ -78,7 +80,8 @@ object ReglasDuelo {
         EstadoDuelo.ESPERANDO to EstadoDuelo.CANCELADO -> true
         EstadoDuelo.SALA to EstadoDuelo.EN_CURSO -> actor != Actor.SERVIDOR
         EstadoDuelo.SALA to EstadoDuelo.CANCELADO -> true
-        EstadoDuelo.EN_CURSO to EstadoDuelo.FINALIZADO -> actor == Actor.SERVIDOR
+        // Sin servidor (plan Spark) lo cierra cualquiera de los dos; las reglas revisan el ganador.
+        EstadoDuelo.EN_CURSO to EstadoDuelo.FINALIZADO -> actor != Actor.SERVIDOR
         else -> false
     }
 
@@ -96,26 +99,56 @@ object ReglasDuelo {
     }
 
     /**
-     * Quién gana (RF-30):
-     * 1. Quien completa gana a quien no completa.
-     * 2. Si los dos completan, gana el menor tiempo; con el mismo tiempo, menos movimientos.
-     * 3. Si ninguno completa, gana quien tiene más piezas en su lugar.
-     * Si todo es igual es empate y devuelve null.
+     * Quién gana (RF-30, SRS 3.2.4), igual que las reglas de Firestore:
+     * 1. Quien completa gana a quien no completa, sin importar los puntos.
+     * 2. Si los dos completan, gana quien tiene más puntos; con los mismos puntos, el menor tiempo.
+     * 3. Si ninguno completa, o todo es igual, es empate y devuelve null.
+     * Un resultado null es de quien no alcanzó a subirlo: cuenta como no completado.
      */
-    fun ganador(retador: ResultadoDuelo, retado: ResultadoDuelo): Actor? {
-        val comparacion = compareBy<ResultadoDuelo>(
-            { if (it.completado) 0 else 1 },
-            { if (it.completado) it.tiempoMs else -it.piezasEnSuLugar.toLong() },
-            { if (it.completado) it.movimientos else 0 }
-        ).compare(retador, retado)
+    fun ganador(retador: ResultadoDuelo?, retado: ResultadoDuelo?): Actor? {
+        val a = retador?.completado == true
+        val b = retado?.completado == true
         return when {
-            comparacion < 0 -> Actor.RETADOR
-            comparacion > 0 -> Actor.RETADO
+            a && !b -> Actor.RETADOR
+            b && !a -> Actor.RETADO
+            !a -> null
+            retador!!.puntos != retado!!.puntos -> if (retador.puntos > retado.puntos) Actor.RETADOR else Actor.RETADO
+            retador.tiempoMs != retado.tiempoMs -> if (retador.tiempoMs < retado.tiempoMs) Actor.RETADOR else Actor.RETADO
             else -> null
         }
     }
 
+    /** Margen tras el límite de tiempo antes de cerrar un duelo sin el resultado del rival. */
+    const val MARGEN_CIERRE_MS = 15_000L
+
+    /** El duelo ya puede cerrarse sin esperar al rival: pasó el límite de la dificultad (RF-20). */
+    fun tiempoAgotado(duelo: Duelo, ahoraMs: Long, limiteMs: Long): Boolean =
+        duelo.estado == EstadoDuelo.EN_CURSO && ahoraMs > duelo.actualizadoEnMs + limiteMs + MARGEN_CIERRE_MS
+
+    /** Valor de «ganador» en Firestore: el uid del ganador o «empate». */
+    fun claveGanador(duelo: Duelo, actor: Actor?): String = when (actor) {
+        Actor.RETADOR -> duelo.retador
+        Actor.RETADO -> duelo.retado
+        else -> EMPATE
+    }
+
+    const val EMPATE = "empate"
+
     /** Si un jugador abandona, gana el otro. */
     fun ganadorPorAbandono(quienAbandona: Actor): Actor =
         if (quienAbandona == Actor.RETADOR) Actor.RETADO else Actor.RETADOR
+}
+
+/** Trofeos de la temporada por duelo (SRS 3.2.4, RF-31). Un duelo cancelado no da trofeos. */
+object TrofeosDuelo {
+    const val VICTORIA = 30
+    const val EMPATE = 10
+    const val DERROTA = 0
+
+    fun para(uid: String, duelo: Duelo): Int = when {
+        duelo.estado != EstadoDuelo.FINALIZADO -> 0
+        duelo.ganador == uid -> VICTORIA
+        duelo.ganador == ReglasDuelo.EMPATE -> EMPATE
+        else -> DERROTA
+    }
 }

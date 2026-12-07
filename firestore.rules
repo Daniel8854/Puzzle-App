@@ -111,9 +111,32 @@ service cloud.firestore {
         && (resource.data.de == request.auth.uid || resource.data.para == request.auth.uid);
     }
 
+    // ---------- Funciones de partidas y duelos (T-79, T-80) ----------
+
+    // Temporada «AAAA-MM» en hora de Colombia (UTC−5), igual que Temporada.kt.
+    function mesColombia(t) {
+      let c = t - duration.value(5, 'h');
+      return string(c.year()) + '-' + (c.month() < 10 ? '0' + string(c.month()) : string(c.month()));
+    }
+    // Misma fórmula y mismo orden de operaciones que Puntaje.kt, para dar el mismo número.
+    function puntosDe(d, tiempoMs, movimientos, pistas) {
+      let base = d == 3 ? 1000 : (d == 4 ? 2000 : 3000);
+      let porSegundo = d == 3 ? 1.5 : (d == 4 ? 1.0 : 0.5);
+      let porMovimiento = d == 3 ? 2.0 : (d == 4 ? 1.5 : 1.0);
+      let porPista = d == 3 ? 50 : (d == 4 ? 100 : 150);
+      let bruto = base - porSegundo * (tiempoMs / 1000.0) - porMovimiento * movimientos - porPista * pistas;
+      return bruto > 0 ? math.floor(bruto) : 0;
+    }
+    function limiteContrarreloj(d) { return d == 3 ? 180000 : (d == 4 ? 360000 : 720000); }
+    // Registro «pos@ms;pos@ms;…»: una entrada por movimiento y la última en el tiempo final.
+    function registroCuadra(p) {
+      let jugadas = p.registro.split(';');
+      return jugadas.size() == p.movimientos
+        && jugadas[p.movimientos - 1].split('@')[1] == string(p.tiempoMs);
+    }
     // Duelos (T-75). Estados: esperando → sala → en_curso → finalizado, o cancelado.
-    // Las transiciones que no están aquí se rechazan. El paso a «finalizado» con el ganador lo
-    // define la tarjeta que valida los resultados; por ahora ningún cliente puede hacerlo.
+    // Las transiciones que no están aquí se rechazan. El paso a «finalizado» (T-80) solo se acepta
+    // con el ganador que sale de los resultados guardados, o por abandono.
     match /duelos/{duelo} {
       function jugadores() { return [resource.data.retador, resource.data.retado]; }
       function pasa(de, a) {
@@ -163,6 +186,175 @@ service cloud.firestore {
               && vencio(duration.value(30, 's')))
       );
       allow delete: if false;
+
+      // ---------- Fin del duelo (T-80, RF-30, SRS 3.2.4) ----------
+      function resultadoDe(uid) {
+        let ruta = docEn('duelos/' + duelo + '/resultados/' + uid);
+        return existsAfter(ruta) ? getAfter(ruta).data : null;
+      }
+      function completo(r) { return r != null && r.completada == true; }
+      // Quien completó gana; si los dos, más puntos y luego menos tiempo; si nadie, empate.
+      function ganadorEntre(a, b, ra, rb) {
+        return completo(ra) && !completo(rb) ? a
+          : (completo(rb) && !completo(ra) ? b
+          : (!completo(ra) ? 'empate'
+          : (ra.puntos > rb.puntos ? a : (rb.puntos > ra.puntos ? b
+          : (ra.tiempoMs < rb.tiempoMs ? a : (rb.tiempoMs < ra.tiempoMs ? b : 'empate'))))));
+      }
+      function finaliza() {
+        let d = resource.data;
+        let nuevo = request.resource.data;
+        let ra = resultadoDe(d.retador);
+        let rb = resultadoDe(d.retado);
+        // El duelo empezó al pasar a «en_curso»; se acaba en el límite de Contrarreloj (RF-20) más 15 s.
+        let tiempoAgotado = request.time > d.actualizadoEn
+          + duration.value(limiteContrarreloj(d.dificultad) + 15000, 'ms');
+        return pasa('en_curso', 'finalizado')
+          && soloCambia(['estado', 'motivo', 'ganador', 'actualizadoEn'])
+          && nuevo.actualizadoEn == request.time
+          && (
+            // Terminó: los dos subieron su resultado o se acabó el tiempo (quien no subió, no completó).
+            (((ra != null && rb != null) || tiempoAgotado)
+              && nuevo.ganador == ganadorEntre(d.retador, d.retado, ra, rb)
+              && nuevo.motivo == (nuevo.ganador == 'empate' ? 'empate' : 'victoria'))
+            // Abandono: gana el otro. No se puede abandonar después de completar.
+            || (nuevo.motivo == 'abandono'
+              && nuevo.ganador in jugadores() && nuevo.ganador != request.auth.uid
+              && !completo(resultadoDe(request.auth.uid)))
+          );
+      }
+      allow update: if conSesion() && request.auth.uid in jugadores() && finaliza();
+
+      // Resultado de cada jugador: se valida como una partida (T-79) con la dificultad del duelo.
+      match /resultados/{jugador} {
+        function elDuelo() { return get(docEn('duelos/' + duelo)).data; }
+        function ultimoMs(r) { return int(r.registro.split(';')[r.movimientos - 1].split('@')[1]); }
+        function resultadoValido(r, d) {
+          return r.keys().hasOnly(['completada', 'movimientos', 'tiempoMs', 'pistas', 'puntos', 'registro', 'subidoEn'])
+            && r.keys().hasAll(['completada', 'movimientos', 'tiempoMs', 'pistas', 'puntos', 'registro', 'subidoEn'])
+            && r.completada is bool
+            && r.movimientos is int && r.movimientos >= 0
+            && r.tiempoMs is int && r.tiempoMs >= r.movimientos * 50
+            && r.tiempoMs <= limiteContrarreloj(d.dificultad)
+            && r.pistas is int && r.pistas >= 0 && r.pistas <= 2
+            && r.registro is string
+            && (r.movimientos == 0
+                  ? (r.registro == '' && !r.completada)
+                  : (r.registro.split(';').size() == r.movimientos
+                     && (r.completada ? ultimoMs(r) == r.tiempoMs : ultimoMs(r) <= r.tiempoMs)))
+            && r.puntos == (r.completada ? puntosDe(d.dificultad, r.tiempoMs, r.movimientos, r.pistas) : 0)
+            && r.subidoEn == request.time;
+        }
+        allow read: if conSesion()
+          && (elDuelo().retador == request.auth.uid || elDuelo().retado == request.auth.uid);
+        // Cada uno sube el suyo una sola vez, mientras el duelo está en curso.
+        allow create: if conSesion() && jugador == request.auth.uid
+          && (elDuelo().retador == jugador || elDuelo().retado == jugador)
+          && elDuelo().estado == 'en_curso'
+          && resultadoValido(request.resource.data, elDuelo());
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- Partidas para el ranking (T-79, RNF-16) ----------
+    // Sin servidor, la app reproduce la partida antes de subirla y estas reglas revisan que los
+    // datos cuadren: puntos con la fórmula de SRS 3.2.3, tiempo mínimo por movimiento, límite de
+    // Contrarreloj, pistas, registro de movimientos y temporada. Con la semilla y el registro
+    // cualquiera puede volver a reproducirla.
+
+    function partidaValida(p) {
+      return p.keys().hasOnly(['uid', 'modo', 'dificultad', 'imagenId', 'semilla', 'registro', 'movimientos',
+                               'tiempoMs', 'pistas', 'puntos', 'temporada', 'jugadaEn', 'subidaEn'])
+        && p.keys().hasAll(['uid', 'modo', 'dificultad', 'imagenId', 'semilla', 'registro', 'movimientos',
+                            'tiempoMs', 'pistas', 'puntos', 'temporada', 'jugadaEn', 'subidaEn'])
+        && p.uid == request.auth.uid
+        && p.modo in ['clasico', 'contrarreloj']
+        && p.dificultad in [3, 4, 5]
+        // Las fotos propias no cuentan para el ranking (SRS 3.2.6).
+        && p.imagenId is string && p.imagenId.size() > 0 && !p.imagenId.matches('^foto:.*')
+        && p.semilla is int
+        && p.movimientos is int && p.movimientos >= 1
+        && p.tiempoMs is int && p.tiempoMs >= p.movimientos * 50
+        && (p.modo == 'clasico' || p.tiempoMs <= limiteContrarreloj(p.dificultad))
+        && p.pistas is int && p.pistas >= 0 && p.pistas <= 2
+        && p.registro is string && registroCuadra(p)
+        && p.puntos == puntosDe(p.dificultad, p.tiempoMs, p.movimientos, p.pistas)
+        // Se jugó antes de subirla y en el mes de su temporada.
+        && p.jugadaEn is int && timestamp.value(p.jugadaEn) <= request.time
+        && p.temporada == mesColombia(timestamp.value(p.jugadaEn))
+        && p.subidaEn == request.time;
+    }
+
+    match /partidas/{partida} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
+      // El id «{uid}_{jugadaEn}» hace que la misma partida no se suba dos veces.
+      allow create: if conSesion()
+        && partidaValida(request.resource.data)
+        && partida == request.auth.uid + '_' + string(request.resource.data.jugadaEn);
+      allow update: if false;
+      // Al eliminar la cuenta (T-20) se borran sus partidas.
+      allow delete: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- Puntos y trofeos por temporada (T-83, RF-42, SRS 3.2.6) ----------
+    // «temporadas/{AAAA-MM}/jugadores/{uid}» guarda los totales del mes. Sin servidor, cada jugador
+    // suma lo suyo en la misma escritura que crea la partida (T-79) o la marca del duelo
+    // («contados/{dueloId}»). Esos documentos no se pueden volver a crear: nada se cuenta dos veces.
+    // «origen» dice qué se sumó: «partida:{id}» o «duelo:{id}».
+    match /temporadas/{temporada}/jugadores/{jugador} {
+      function anterior(campo) { return resource == null ? 0 : resource.data[campo]; }
+      function idOrigen(t) { return t.origen.split(':')[1]; }
+      function sumaPartida(t) {
+        let ruta = docEn('partidas/' + idOrigen(t));
+        let p = getAfter(ruta).data;
+        return t.origen.matches('^partida:.+')
+          && !exists(ruta) && existsAfter(ruta)
+          && p.uid == jugador && p.temporada == temporada
+          && t.puntos == anterior('puntos') + p.puntos && t.trofeos == anterior('trofeos');
+      }
+      // Trofeos de un duelo terminado (SRS 3.2.4): 30 al ganador, 10 en empate, 0 a quien pierde.
+      function sumaDuelo(t) {
+        let marca = docEn('temporadas/' + temporada + '/jugadores/' + jugador + '/contados/' + idOrigen(t));
+        let d = getAfter(docEn('duelos/' + idOrigen(t))).data;
+        let trofeos = d.ganador == jugador ? 30 : (d.ganador == 'empate' ? 10 : 0);
+        return t.origen.matches('^duelo:.+')
+          && !exists(marca) && existsAfter(marca)
+          && d.estado == 'finalizado' && (d.retador == jugador || d.retado == jugador)
+          && mesColombia(d.actualizadoEn) == temporada
+          && t.trofeos == anterior('trofeos') + trofeos && t.puntos == anterior('puntos');
+      }
+      function totalValido(t) {
+        return t.keys().hasOnly(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
+          && t.keys().hasAll(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
+          && t.uid == jugador && t.origen is string
+          // Con el mismo total queda arriba quien lo alcanzó primero (SRS 3.2.6).
+          && t.alcanzadoEn == request.time
+          && (sumaPartida(t) || sumaDuelo(t));
+      }
+      // Para el ranking, cualquier jugador con sesión lee los totales.
+      allow read: if conSesion();
+      allow create, update: if conSesion() && jugador == request.auth.uid
+        && totalValido(request.resource.data);
+      // Al eliminar la cuenta (T-20) se borran sus totales.
+      allow delete: if conSesion() && jugador == request.auth.uid;
+
+      // Marca de un duelo ya sumado: se crea una sola vez, junto con los trofeos.
+      match /contados/{duelo} {
+        allow read: if conSesion() && jugador == request.auth.uid;
+        allow create: if conSesion() && jugador == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == jugador
+          && getAfter(docEn('temporadas/' + temporada + '/jugadores/' + jugador)).data.origen == 'duelo:' + duelo;
+        allow update: if false;
+        allow delete: if conSesion() && jugador == request.auth.uid;
+      }
+    }
+
+    // Borrar la cuenta (T-20) busca sus totales y marcas en todas las temporadas.
+    match /{ruta=**}/jugadores/{jugador} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+    match /{ruta=**}/contados/{duelo} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
     }
 
     // Todo lo demás (puntajes, trofeos, rankings) queda cerrado hasta que su tarjeta lo abra.
