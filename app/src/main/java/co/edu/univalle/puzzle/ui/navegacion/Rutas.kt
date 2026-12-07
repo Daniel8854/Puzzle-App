@@ -31,6 +31,7 @@ object Rutas {
     const val RANKING = "ranking"
     const val PERFIL = "perfil"
     const val CONFIGURACION = "configuracion"
+    const val ELIMINAR_CUENTA = "eliminar_cuenta"
 
     fun partida(modo: String, dificultad: Int, imagenId: String, continuar: Boolean = false) =
         "partida/$modo/$dificultad/${Uri.encode(imagenId)}?continuar=$continuar"

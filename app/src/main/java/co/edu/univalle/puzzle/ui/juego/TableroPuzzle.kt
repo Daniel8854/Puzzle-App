@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,10 +38,22 @@ import androidx.compose.ui.unit.dp
 import co.edu.univalle.puzzle.motor.Mezcla
 import co.edu.univalle.puzzle.motor.Recortes
 import co.edu.univalle.puzzle.motor.Tablero
+import co.edu.univalle.puzzle.motor.esMovible
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 import kotlin.math.abs
 
 enum class Direccion { ARRIBA, ABAJO, IZQUIERDA, DERECHA }
+
+/** Flecha que señala hacia el hueco desde una pieza movible (ayuda visual, RF-49); null si no se mueve. */
+fun Tablero.flechaHaciaHueco(posicion: Int): String? {
+    if (!esMovible(posicion)) return null
+    return when {
+        filaDe(posicionVacia) < filaDe(posicion) -> "↑"
+        filaDe(posicionVacia) > filaDe(posicion) -> "↓"
+        columnaDe(posicionVacia) < columnaDe(posicion) -> "←"
+        else -> "→"
+    }
+}
 
 fun Tablero.piezaParaDeslizar(direccion: Direccion): Int? {
     val fila = filaDe(posicionVacia)
@@ -54,6 +67,7 @@ fun Tablero.piezaParaDeslizar(direccion: Direccion): Int? {
     return if (f in 0 until tamano && c in 0 until tamano) indiceDe(f, c) else null
 }
 
+// alMover entrega la posición tocada; si es legal lo decide Tablero.mover.
 @Composable
 fun TableroPuzzle(
     tablero: Tablero,
@@ -62,7 +76,10 @@ fun TableroPuzzle(
     imagen: ImageBitmap? = null,
     mostrarNumeros: Boolean = imagen == null,
     bloqueado: Boolean = false,
-    pista: Int? = null
+    /** Posición resaltada en naranja por una pista (T-27). */
+    pista: Int? = null,
+    /** Flechas en las piezas que se pueden mover (Configuración, T-61). */
+    flechas: Boolean = false
 ) {
     val tableroActual by rememberUpdatedState(tablero)
     val moverActual by rememberUpdatedState(alMover)
@@ -129,6 +146,7 @@ fun TableroPuzzle(
                         imagen = imagen,
                         mostrarNumero = mostrarNumeros,
                         resaltada = posicion == pista,
+                        flecha = if (flechas && !bloqueado) tablero.flechaHaciaHueco(posicion) else null,
                         modifier = Modifier.offset { desplazamiento }.size(ladoPiezaDp).padding(1.5.dp)
                     )
                 }
@@ -140,7 +158,15 @@ fun TableroPuzzle(
 private val NaranjaPista = Color(0xFFF2A93B)
 
 @Composable
-private fun Pieza(pieza: Int, tamano: Int, imagen: ImageBitmap?, mostrarNumero: Boolean, resaltada: Boolean, modifier: Modifier) {
+private fun Pieza(
+    pieza: Int,
+    tamano: Int,
+    imagen: ImageBitmap?,
+    mostrarNumero: Boolean,
+    resaltada: Boolean,
+    modifier: Modifier,
+    flecha: String? = null
+) {
     Box(
         modifier
             .clip(RoundedCornerShape(6.dp))
@@ -166,6 +192,14 @@ private fun Pieza(pieza: Int, tamano: Int, imagen: ImageBitmap?, mostrarNumero: 
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = if (imagen != null) Modifier.align(Alignment.TopStart).padding(4.dp) else Modifier
+            )
+        }
+        if (flecha != null) {
+            Text(
+                flecha,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(if (mostrarNumero && imagen == null) Alignment.BottomEnd else Alignment.Center).padding(2.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp)
             )
         }
     }

@@ -5,7 +5,9 @@ const path = require('node:path');
 const {
   initializeTestEnvironment, assertFails, assertSucceeds,
 } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp } = require('firebase/firestore');
+const {
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, query, where,
+} = require('firebase/firestore');
 
 let entorno;
 const raiz = path.join(__dirname, '..');
@@ -246,4 +248,50 @@ test('una sala que no empieza se cancela solo después de 30 segundos', async ()
   await assertSucceeds(pasarA(bob(), 'cancelado', 'sala_vencida'));
   await dueloAntiguo('en_curso', 10 * 60_000);
   await assertFails(pasarA(bob(), 'cancelado', 'sala_vencida'));
+});
+
+// ---------- Eliminar cuenta (T-20) ----------
+
+async function cuentaCompleta() {
+  await entorno.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'usuarios/alicia'), { nombre: 'Alicia', nombreMinusculas: 'alicia', avatar: 2, codigo: 'ABCDEFGH' });
+    await setDoc(doc(db, 'nombres/alicia'), { uid: 'alicia' });
+    await setDoc(doc(db, 'codigos/ABCDEFGH'), { uid: 'alicia' });
+    await setDoc(doc(db, 'usuarios/alicia/privado/datos'), { correo: 'alicia@correo.com' });
+    await setDoc(doc(db, 'usuarios/alicia/amigos/bob'), { nombre: 'Bob' });
+    await setDoc(doc(db, 'usuarios/bob/amigos/alicia'), { nombre: 'Alicia' });
+    await setDoc(doc(db, 'solicitudes/alicia_carlos'), { de: 'alicia', para: 'carlos', estado: 'pendiente' });
+    await setDoc(doc(db, 'solicitudes/carlos_alicia'), { de: 'carlos', para: 'alicia', estado: 'rechazada' });
+  });
+}
+
+test('quien elimina su cuenta borra perfil, nombre, código, amistades y solicitudes', async () => {
+  await cuentaCompleta();
+  const db = alicia();
+  const lote = writeBatch(db);
+  ['usuarios/alicia/amigos/bob', 'usuarios/bob/amigos/alicia', 'solicitudes/alicia_carlos', 'solicitudes/carlos_alicia',
+    'codigos/ABCDEFGH', 'nombres/alicia', 'usuarios/alicia/privado/datos', 'usuarios/alicia'].forEach((r) => lote.delete(doc(db, r)));
+  await assertSucceeds(lote.commit());
+});
+
+test('nadie borra la cuenta, el código ni las solicitudes de otro', async () => {
+  await cuentaCompleta();
+  await assertFails(deleteDoc(doc(carlos(), 'usuarios/alicia')));
+  await assertFails(deleteDoc(doc(carlos(), 'nombres/alicia')));
+  await assertFails(deleteDoc(doc(carlos(), 'codigos/ABCDEFGH')));
+  await assertFails(deleteDoc(doc(carlos(), 'usuarios/alicia/amigos/bob')));
+  await assertFails(deleteDoc(doc(bob(), 'solicitudes/alicia_carlos')));
+});
+
+test('para revisar duelos activos se pueden buscar los propios', async () => {
+  await assertSucceeds(getDocs(query(collection(alicia(), 'duelos'), where('retador', '==', 'alicia'), where('estado', 'in', ['esperando', 'sala', 'en_curso']))));
+  await assertSucceeds(getDocs(query(collection(alicia(), 'duelos'), where('retado', '==', 'alicia'), where('estado', 'in', ['esperando', 'sala', 'en_curso']))));
+  await assertFails(getDocs(query(collection(alicia(), 'duelos'), where('retado', '==', 'bob'))));
+});
+
+test('para borrarlas se pueden buscar las solicitudes enviadas y recibidas', async () => {
+  await cuentaCompleta();
+  await assertSucceeds(getDocs(query(collection(alicia(), 'solicitudes'), where('de', '==', 'alicia'))));
+  await assertSucceeds(getDocs(query(collection(alicia(), 'solicitudes'), where('para', '==', 'alicia'))));
 });

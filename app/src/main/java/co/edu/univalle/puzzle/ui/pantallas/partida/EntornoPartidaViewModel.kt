@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import co.edu.univalle.puzzle.datos.local.Opcion
 import co.edu.univalle.puzzle.datos.local.PartidaGuardada
+import co.edu.univalle.puzzle.datos.local.Preferencias
 import co.edu.univalle.puzzle.datos.local.RepositorioPreferencias
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
@@ -25,7 +26,9 @@ import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.pantallas.modos.RegistroResultados
 import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.registroResultados
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -33,6 +36,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
+/**
+ * Con qué empieza el tablero: la mezcla de [semilla] o la partida [restaurada] que se guardó.
+ * [ronda] cambia al reiniciar, para que la pantalla cree un tablero nuevo.
+ */
 data class InicioPartida(
     val semilla: Long,
     val mezclado: Mezclado,
@@ -40,15 +47,22 @@ data class InicioPartida(
     val ronda: Int = 0
 )
 
+/** Lo que rodea al tablero: título, imagen, cómo empieza y el resumen cuando la partida termina. */
 data class EstadoEntornoPartida(
     val titulo: String = "Partida",
     val imagen: ImageBitmap? = null,
+    /** null mientras se busca la partida guardada. */
     val inicio: InicioPartida? = null,
+    /** Mostrar «Cómo se juega» antes de empezar (T-28); null mientras se averigua. */
     val tutorial: Boolean? = null,
     val final: ResumenPartida? = null,
-    val siguiente: Jugada? = null
+    /** Cuando deja de ser null, la pantalla abre la siguiente partida (T-32). */
+    val siguiente: Jugada? = null,
+    /** Sonidos, vibración y ayudas visuales de Configuración (T-61). */
+    val preferencias: Preferencias = Preferencias()
 )
 
+/** Partida guardada de la cuenta (T-26, RNF-11). Interfaz para probar sin base de datos. */
 interface PartidasGuardadas {
     suspend fun cargar(): PartidaGuardada?
     suspend fun guardar(partida: PartidaGuardada)
@@ -59,6 +73,12 @@ private object SinGuardar : PartidasGuardadas {
     override suspend fun guardar(partida: PartidaGuardada) = Unit
 }
 
+/**
+ * Entorno de la partida (T-73): carga la imagen del catálogo y guarda el resultado en el teléfono
+ * (T-17) con sus puntos y el récord (T-32). También decide con qué tablero se empieza, reinicia
+ * con otra mezcla y guarda la partida al pausar o salir para retomarla después (T-26).
+ * El tablero y el reloj los lleva [co.edu.univalle.puzzle.ui.juego.PartidaViewModel].
+ */
 class EntornoPartidaViewModel(
     private val imagenId: String,
     private val modo: String,
@@ -68,8 +88,11 @@ class EntornoPartidaViewModel(
     private val continuar: Boolean = false,
     private val guardadas: PartidasGuardadas = SinGuardar,
     private val nuevaSemilla: () -> Long = { Random.nextLong() },
+    /** Si ya vio el tutorial; por defecto sí, para no mostrarlo en pruebas. */
     private val tutorialVisto: suspend () -> Boolean = { true },
     private val marcarTutorialVisto: suspend () -> Unit = {},
+    private val preferencias: Flow<Preferencias> = flowOf(Preferencias()),
+    /** Imagen para «Siguiente puzzle»; null si no hay ninguna. */
     private val elegirSiguiente: suspend () -> String? = { null }
 ) : ViewModel() {
 
@@ -78,12 +101,16 @@ class EntornoPartidaViewModel(
 
     init {
         viewModelScope.launch {
+            preferencias.collect { p -> _estado.update { it.copy(preferencias = p) } }
+        }
+        viewModelScope.launch {
             val img = runCatching { catalogo.buscarLocal(imagenId) }.getOrNull() ?: return@launch
             _estado.update { it.copy(titulo = img.titulo) }
             val imagen = runCatching { catalogo.cargar(img) }.getOrNull()
             _estado.update { it.copy(imagen = imagen) }
         }
         viewModelScope.launch {
+            // RF-18: el tutorial sale una sola vez, antes de la primera partida.
             val visto = runCatching { tutorialVisto() }.getOrDefault(true)
             _estado.update { it.copy(tutorial = !visto) }
         }
@@ -104,13 +131,16 @@ class EntornoPartidaViewModel(
         return InicioPartida(semilla, TableroInicial.generar(dificultad, semilla), ronda = ronda)
     }
 
+    /** Cierra el tutorial; si [noVolverAMostrar], ya no sale antes de las próximas partidas. */
     fun cerrarTutorial(noVolverAMostrar: Boolean) {
         _estado.update { it.copy(tutorial = false) }
         if (noVolverAMostrar) viewModelScope.launch { runCatching { marcarTutorialVisto() } }
     }
 
+    /** Reiniciar (RF-17): otra mezcla, con movimientos y tiempo en 0. */
     fun reiniciar() = _estado.update { it.copy(inicio = nuevoInicio((it.inicio?.ronda ?: 0) + 1), final = null) }
 
+    /** Guarda la partida para retomarla (RNF-11). Una partida terminada no se guarda. */
     fun guardar(partida: Partida, ahoraMs: Long = System.currentTimeMillis()) {
         val inicio = _estado.value.inicio ?: return
         if (partida.terminada || _estado.value.final != null) return
@@ -118,14 +148,17 @@ class EntornoPartidaViewModel(
         viewModelScope.launch { runCatching { guardadas.guardar(fila) } }
     }
 
+    /** La llama el tablero al terminar (una sola vez): guarda el resultado y muestra el resumen. */
     fun terminar(resultado: ResultadoPartida) {
         viewModelScope.launch {
+            // Si no se pudo guardar, igual se muestran los puntos de la partida (sin récord).
             val resumen = runCatching { registro.registrar(modo, dificultad, imagenId, resultado) }
                 .getOrElse { ResumenPartida(resultado, Puntaje.de(dificultad, resultado), nuevoRecord = false) }
             _estado.update { it.copy(final = resumen) }
         }
     }
 
+    /** «Siguiente puzzle»: mismo modo y dificultad, con otra imagen automática. */
     fun siguiente() {
         viewModelScope.launch {
             val imagen = runCatching { elegirSiguiente() }.getOrNull() ?: return@launch
@@ -151,7 +184,8 @@ class EntornoPartidaViewModel(
                         continuar = continuar,
                         guardadas = guardadas,
                         tutorialVisto = { preferencias.de(SesionLocal.cuentaId.value).first().tutorialVisto },
-                        marcarTutorialVisto = { preferencias.cambiar(SesionLocal.cuentaId.value, Opcion.TUTORIAL_VISTO, true) }
+                        marcarTutorialVisto = { preferencias.cambiar(SesionLocal.cuentaId.value, Opcion.TUTORIAL_VISTO, true) },
+                        preferencias = preferencias.de(SesionLocal.cuentaId.value)
                     ) {
                         ImagenAutomatica.elegir(fuente.imagenesDisponibles(), listOf(imagenId) + fuente.imagenesRecientes())
                     }
