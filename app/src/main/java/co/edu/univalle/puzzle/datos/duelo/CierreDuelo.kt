@@ -2,6 +2,7 @@ package co.edu.univalle.puzzle.datos.duelo
 
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
+import co.edu.univalle.puzzle.datos.ranking.RankingNube
 import co.edu.univalle.puzzle.dominio.duelo.Actor
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
@@ -54,6 +55,7 @@ class CierreDuelo {
             lote.update(duelos.document(duelo.id), cierre(duelo, ganador))
         }
         lote.commit().await()
+        if (rival.exists()) RankingNube().sumarTrofeos(duelo.id, uid)
     }
 
     /** Cierra un duelo cuyo rival no subió nada antes del límite: quien no subió no completó. */
@@ -64,6 +66,7 @@ class CierreDuelo {
         val delRetador = resultados.document(duelo.retador).get().await().takeIf { it.exists() }?.let(::aResultado)
         val delRetado = resultados.document(duelo.retado).get().await().takeIf { it.exists() }?.let(::aResultado)
         duelos.document(duelo.id).update(cierre(duelo, ReglasDuelo.ganador(delRetador, delRetado))).await()
+        Nube.uid?.let { RankingNube().sumarTrofeos(duelo.id, it) }
     }
 
     /** «Abandonar duelo» (RF-29): gana el rival de inmediato. */

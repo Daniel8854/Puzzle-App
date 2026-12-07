@@ -4,6 +4,7 @@ import android.content.Context
 import co.edu.univalle.puzzle.datos.local.RepositorioPreferencias
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
+import co.edu.univalle.puzzle.datos.ranking.RankingNube
 import co.edu.univalle.puzzle.dominio.duelo.ReglasDuelo
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentSnapshot
@@ -69,6 +70,8 @@ class AvisosEnVivo(context: Context) {
     }
 
     private suspend fun avisarResultado(uid: String, duelo: DocumentSnapshot, rival: String?) {
+        // El rival también suma sus trofeos de la temporada al enterarse del final (T-83).
+        RankingNube.trofeosEnSegundoPlano(duelo.id, uid)
         val ganador = duelo.getString("ganador")
         val resultado = when (ganador) {
             null, ReglasDuelo.EMPATE -> ResultadoAviso.EMPATE

@@ -8,7 +8,40 @@
         { "fieldPath": "estado", "order": "ASCENDING" },
         { "fieldPath": "creadaEn", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "jugadores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "puntos", "order": "DESCENDING" },
+        { "fieldPath": "alcanzadoEn", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "jugadores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "trofeos", "order": "DESCENDING" },
+        { "fieldPath": "alcanzadoEn", "order": "ASCENDING" }
+      ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "jugadores",
+      "fieldPath": "uid",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
+      "collectionGroup": "contados",
+      "fieldPath": "uid",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    }
+  ]
 }

@@ -64,8 +64,14 @@ class BorradoCuentaFirebase(context: Context) : CuentaParaBorrar {
             val solicitudes = db.collection(Colecciones.SOLICITUDES)
             val enviadas = solicitudes.whereEqualTo("de", uid).get().await().documents.map { it.id }
             val recibidas = solicitudes.whereEqualTo("para", uid).get().await().documents.map { it.id }
+            val ranking = listOf(
+                db.collection(Colecciones.PARTIDAS),
+                db.collectionGroup(Colecciones.JUGADORES),
+                db.collectionGroup(Colecciones.CONTADOS)
+            ).flatMap { q -> q.whereEqualTo("uid", uid).get().await().documents.map { it.reference.path } }
             val rutas = documentosABorrar(
-                uid, datos.getString("nombreMinusculas"), datos.getString("codigo"), amigos, enviadas + recibidas, privados
+                uid, datos.getString("nombreMinusculas"), datos.getString("codigo"), amigos, enviadas + recibidas, privados,
+                ranking
             )
             // Una operación admite 500 escrituras; con más amigos se borra por partes.
             rutas.chunked(450).forEach { parte ->

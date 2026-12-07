@@ -40,7 +40,9 @@ class RepositorioProgreso(context: Context) {
         resultado: ResultadoPartida,
         imagenId: String = "",
         ahoraMs: Long = System.currentTimeMillis(),
-        semilla: Long = 0
+        semilla: Long = 0,
+        /** Recibe la fila guardada; con ella se sube la partida al ranking (T-83). */
+        alGuardar: (ResultadoLocal) -> Unit = {}
     ): ResumenPartida {
         val cuenta = SesionLocal.cuentaId.value
         val conFoto = esFotoPropia(imagenId)
@@ -48,6 +50,7 @@ class RepositorioProgreso(context: Context) {
         val marca = if (conFoto) null else bd.resultados().mejorMarca(cuenta, modo, dificultad)
         val fila = resultadoLocal(cuenta, modo, dificultad, resultado, ahoraMs, imagenId, semilla)
         bd.resultados().insertar(fila)
+        alGuardar(fila)
         bd.partidas().borrar(cuenta)
         return ResumenPartida(
             resultado, fila.puntos,

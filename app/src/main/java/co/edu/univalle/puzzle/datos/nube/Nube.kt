@@ -24,5 +24,8 @@ object Nube {
         const val DUELOS = "duelos"
         const val RESULTADOS = "resultados"
         const val PARTIDAS = "partidas"
+        const val TEMPORADAS = "temporadas"
+        const val JUGADORES = "jugadores"
+        const val CONTADOS = "contados"
     }
 }

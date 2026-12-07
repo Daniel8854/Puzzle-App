@@ -296,6 +296,67 @@ service cloud.firestore {
       allow delete: if conSesion() && resource.data.uid == request.auth.uid;
     }
 
+    // ---------- Puntos y trofeos por temporada (T-83, RF-42, SRS 3.2.6) ----------
+    // «temporadas/{AAAA-MM}/jugadores/{uid}» guarda los totales del mes. Sin servidor, cada jugador
+    // suma lo suyo en la misma escritura que crea la partida (T-79) o la marca del duelo
+    // («contados/{dueloId}»). Esos documentos no se pueden volver a crear: nada se cuenta dos veces.
+    // «origen» dice qué se sumó: «partida:{id}» o «duelo:{id}».
+    match /temporadas/{temporada}/jugadores/{jugador} {
+      function anterior(campo) { return resource == null ? 0 : resource.data[campo]; }
+      function idOrigen(t) { return t.origen.split(':')[1]; }
+      function sumaPartida(t) {
+        let ruta = docEn('partidas/' + idOrigen(t));
+        let p = getAfter(ruta).data;
+        return t.origen.matches('^partida:.+')
+          && !exists(ruta) && existsAfter(ruta)
+          && p.uid == jugador && p.temporada == temporada
+          && t.puntos == anterior('puntos') + p.puntos && t.trofeos == anterior('trofeos');
+      }
+      // Trofeos de un duelo terminado (SRS 3.2.4): 30 al ganador, 10 en empate, 0 a quien pierde.
+      function sumaDuelo(t) {
+        let marca = docEn('temporadas/' + temporada + '/jugadores/' + jugador + '/contados/' + idOrigen(t));
+        let d = getAfter(docEn('duelos/' + idOrigen(t))).data;
+        let trofeos = d.ganador == jugador ? 30 : (d.ganador == 'empate' ? 10 : 0);
+        return t.origen.matches('^duelo:.+')
+          && !exists(marca) && existsAfter(marca)
+          && d.estado == 'finalizado' && (d.retador == jugador || d.retado == jugador)
+          && mesColombia(d.actualizadoEn) == temporada
+          && t.trofeos == anterior('trofeos') + trofeos && t.puntos == anterior('puntos');
+      }
+      function totalValido(t) {
+        return t.keys().hasOnly(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
+          && t.keys().hasAll(['uid', 'puntos', 'trofeos', 'origen', 'alcanzadoEn'])
+          && t.uid == jugador && t.origen is string
+          // Con el mismo total queda arriba quien lo alcanzó primero (SRS 3.2.6).
+          && t.alcanzadoEn == request.time
+          && (sumaPartida(t) || sumaDuelo(t));
+      }
+      // Para el ranking, cualquier jugador con sesión lee los totales.
+      allow read: if conSesion();
+      allow create, update: if conSesion() && jugador == request.auth.uid
+        && totalValido(request.resource.data);
+      // Al eliminar la cuenta (T-20) se borran sus totales.
+      allow delete: if conSesion() && jugador == request.auth.uid;
+
+      // Marca de un duelo ya sumado: se crea una sola vez, junto con los trofeos.
+      match /contados/{duelo} {
+        allow read: if conSesion() && jugador == request.auth.uid;
+        allow create: if conSesion() && jugador == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == jugador
+          && getAfter(docEn('temporadas/' + temporada + '/jugadores/' + jugador)).data.origen == 'duelo:' + duelo;
+        allow update: if false;
+        allow delete: if conSesion() && jugador == request.auth.uid;
+      }
+    }
+
+    // Borrar la cuenta (T-20) busca sus totales y marcas en todas las temporadas.
+    match /{ruta=**}/jugadores/{jugador} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+    match /{ruta=**}/contados/{duelo} {
+      allow read: if conSesion() && resource.data.uid == request.auth.uid;
+    }
+
     // Todo lo demás (puntajes, trofeos, rankings) queda cerrado hasta que su tarjeta lo abra.
     match /{documento=**} {
       allow read, write: if false;

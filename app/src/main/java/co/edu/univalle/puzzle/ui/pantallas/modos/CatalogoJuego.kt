@@ -1,6 +1,7 @@
 package co.edu.univalle.puzzle.ui.pantallas.modos
 
 import android.content.Context
+import co.edu.univalle.puzzle.datos.ranking.RankingNube
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
@@ -54,10 +55,13 @@ fun catalogoJuego(context: Context): CatalogoJuego {
     }
 }
 
-/** Registro real: el progreso en el teléfono de T-17. */
+/** Registro real: el progreso en el teléfono de T-17 y la subida al ranking de la temporada (T-83). */
 fun registroResultados(context: Context): RegistroResultados {
-    val progreso = RepositorioProgreso(context.applicationContext)
+    val app = context.applicationContext
+    val progreso = RepositorioProgreso(app)
     return RegistroResultados { modo, dificultad, imagenId, semilla, resultado ->
-        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla)
+        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla) { fila ->
+            RankingNube.enSegundoPlano(app, fila)
+        }
     }
 }

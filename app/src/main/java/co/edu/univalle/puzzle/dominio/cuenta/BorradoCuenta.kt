@@ -42,7 +42,9 @@ fun documentosABorrar(
     codigo: String?,
     amigos: List<String>,
     solicitudes: List<String>,
-    privados: List<String>
+    privados: List<String>,
+    /** Partidas del ranking, totales de temporada y marcas de duelos (T-79, T-83), como rutas. */
+    ranking: List<String> = emptyList()
 ): List<String> = buildList {
     amigos.forEach { amigo ->
         add("usuarios/$uid/amigos/$amigo")
@@ -52,5 +54,7 @@ fun documentosABorrar(
     codigo?.let { add("codigos/$it") }
     nombreMinusculas?.let { add("nombres/$it") }
     privados.forEach { add("usuarios/$uid/privado/$it") }
+    // Las marcas van antes que su total, para no dejar subcolecciones sueltas.
+    addAll(ranking.sortedByDescending { it.count { c -> c == '/' } })
     add("usuarios/$uid")
 }

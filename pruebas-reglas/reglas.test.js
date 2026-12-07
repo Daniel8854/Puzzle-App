@@ -2,11 +2,12 @@
 const { test, before, beforeEach, after } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
+const assert = require('node:assert/strict');
 const {
   initializeTestEnvironment, assertFails, assertSucceeds,
 } = require('@firebase/rules-unit-testing');
 const {
-  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, query, where,
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, collectionGroup, query, where,
 } = require('firebase/firestore');
 
 let entorno;
@@ -433,4 +434,78 @@ test('no se abandona después de completar ni se sube resultado a un duelo cerra
   await assertFails(cerrar(bob(), 'alicia', 'abandono'));
   await assertSucceeds(cerrar(alicia(), 'bob', 'abandono'));
   await assertFails(subirResultado(alicia(), 'alicia', resultado(72000)));
+});
+
+// ---------- Puntos y trofeos por temporada (T-83) ----------
+
+const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });
+
+/** Sube una partida y suma sus puntos a la temporada en la misma escritura. */
+function partidaConTotal(db, p, puntos, trofeos = 0, temporada = p.temporada) {
+  const lote = writeBatch(db);
+  lote.set(doc(db, `partidas/${p.uid}_${p.jugadaEn}`), p);
+  lote.set(doc(db, `temporadas/${temporada}/jugadores/bob`), total(puntos, trofeos, `partida:${p.uid}_${p.jugadaEn}`));
+  return lote.commit();
+}
+
+test('los puntos de cada partida se suman a la temporada una sola vez', async () => {
+  const p1 = partida();
+  await assertFails(partidaConTotal(bob(), p1, 900));
+  await assertSucceeds(partidaConTotal(bob(), p1, 809));
+  const p2 = partida({ jugadaEn: p1.jugadaEn + 1 });
+  await assertSucceeds(partidaConTotal(bob(), p2, 1618));
+  // Volver a sumar la misma partida sin crearla no vale.
+  await assertFails(setDoc(doc(bob(), `temporadas/${p1.temporada}/jugadores/bob`), total(2427, 0, `partida:bob_${p2.jugadaEn}`)));
+  await assertSucceeds(getDoc(doc(alicia(), `temporadas/${p1.temporada}/jugadores/bob`)));
+});
+
+test('no se suma a otra temporada ni al total de otro jugador', async () => {
+  const p = partida();
+  await assertFails(partidaConTotal(bob(), p, 809, 0, '2020-01'));
+  const deAlicia = alicia();
+  const lote = writeBatch(deAlicia);
+  lote.set(doc(deAlicia, `temporadas/${p.temporada}/jugadores/bob`), total(809, 0, `partida:bob_${p.jugadaEn}`));
+  await assertFails(lote.commit());
+  // Sin partida no hay suma.
+  await assertFails(setDoc(doc(bob(), `temporadas/${p.temporada}/jugadores/bob`), total(10, 0, 'partida:bob_1')));
+});
+
+/** Suma los trofeos de bob por el duelo d1 con su marca. */
+function trofeos(db, temporada, cantidad, puntos = 0) {
+  const lote = writeBatch(db);
+  lote.set(doc(db, `temporadas/${temporada}/jugadores/bob`), total(puntos, cantidad, 'duelo:d1'));
+  lote.set(doc(db, `temporadas/${temporada}/jugadores/bob/contados/d1`), { uid: 'bob' });
+  return lote.commit();
+}
+
+test('los trofeos del duelo se suman una vez: 30 al ganador, 10 en empate, 0 al que pierde', async () => {
+  await dueloEnCurso();
+  await assertSucceeds(cerrar(alicia(), 'bob', 'abandono'));
+  const t = mesColombia(Date.now());
+  await assertFails(trofeos(bob(), t, 10));
+  await assertSucceeds(trofeos(bob(), t, 30));
+  await assertFails(trofeos(bob(), t, 60));
+});
+
+test('empate da 10 trofeos y un duelo sin terminar no da nada', async () => {
+  await dueloEnCurso();
+  const t = mesColombia(Date.now());
+  await assertFails(trofeos(bob(), t, 0));
+  await subirResultado(alicia(), 'alicia', resultado(72000));
+  await assertSucceeds(cerrar(bob(), 'empate', 'empate', { uid: 'bob', r: resultado(72000) }));
+  await assertFails(trofeos(bob(), t, 30));
+  await assertSucceeds(trofeos(bob(), t, 10));
+});
+
+test('cada uno borra sus totales y marcas al eliminar la cuenta', async () => {
+  await dueloEnCurso();
+  await cerrar(alicia(), 'bob', 'abandono');
+  const t = mesColombia(Date.now());
+  await trofeos(bob(), t, 30);
+  const mios = await getDocs(query(collectionGroup(bob(), 'jugadores'), where('uid', '==', 'bob')));
+  assert.equal(mios.size, 1);
+  await assertSucceeds(getDocs(query(collectionGroup(bob(), 'contados'), where('uid', '==', 'bob'))));
+  await assertFails(deleteDoc(doc(alicia(), `temporadas/${t}/jugadores/bob`)));
+  await assertSucceeds(deleteDoc(doc(bob(), `temporadas/${t}/jugadores/bob/contados/d1`)));
+  await assertSucceeds(deleteDoc(doc(bob(), `temporadas/${t}/jugadores/bob`)));
 });
