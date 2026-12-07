@@ -31,6 +31,8 @@ import androidx.navigation.navArgument
 import co.edu.univalle.puzzle.ui.pantallas.PantallaEnConstruccion
 import co.edu.univalle.puzzle.ui.pantallas.PantallaInicio
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaAgregarAmigo
+import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaCrearDesafio
+import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaSalaDuelo
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaMisAmigos
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevaFoto
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaPermisoFotos
@@ -242,9 +244,20 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 PantallaMisAmigos(alAgregar = { nav.navigate(Rutas.AMIGOS) }, alVolver = volver)
             }
         }
+        // T-36: crear el desafío (07, o 25b sin amigos) y esperar la respuesta en la sala (16).
         composable(Rutas.DUELO) {
             SeccionProtegida("Duelo VS", crearCuenta, volver) {
-                PantallaEnConstruccion("Duelo VS", volver)
+                PantallaCrearDesafio(
+                    alEnviado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } },
+                    alAgregarAmigos = { nav.navigate(Rutas.AMIGOS) },
+                    alVolver = volver
+                )
+            }
+        }
+        composable(Rutas.SALA_DUELO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
+            val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
+            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+                PantallaSalaDuelo(dueloId, alSalir = volver)
             }
         }
         composable(Rutas.RANKING) {

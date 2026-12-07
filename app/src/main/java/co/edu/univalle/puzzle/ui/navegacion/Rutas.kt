@@ -28,6 +28,7 @@ object Rutas {
     const val AMIGOS = "amigos"
     const val MIS_AMIGOS = "mis_amigos"
     const val DUELO = "duelo"
+    const val SALA_DUELO = "sala_duelo/{dueloId}"
     const val RANKING = "ranking"
     const val PERFIL = "perfil"
     const val CONFIGURACION = "configuracion"
@@ -39,4 +40,6 @@ object Rutas {
     fun recortar(fotoId: Long) = "recortar/$fotoId"
 
     fun nuevoPuzzle(fotoId: Long) = "nuevo_puzzle/$fotoId"
+
+    fun salaDuelo(dueloId: String) = "sala_duelo/${Uri.encode(dueloId)}"
 }

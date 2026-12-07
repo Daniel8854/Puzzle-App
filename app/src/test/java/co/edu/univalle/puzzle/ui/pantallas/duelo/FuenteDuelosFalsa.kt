@@ -1,0 +1,42 @@
+package co.edu.univalle.puzzle.ui.pantallas.duelo
+
+import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
+import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.Duelo
+import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
+import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+/** Nube de mentira para las pruebas de las pantallas de duelo. «ana» es quien usa la app. */
+class FuenteDuelosFalsa(
+    amigos: List<JugadorEncontrado> = listOf(JugadorEncontrado("luis", "Luis", 1), JugadorEncontrado("sofia", "Sofía", 2)),
+    duelos: List<Duelo> = emptyList(),
+    var falla: Boolean = false
+) : FuenteDuelos {
+    val amigosFlujo = MutableStateFlow(amigos)
+    val duelosFlujo = MutableStateFlow(duelos)
+    val creados = mutableListOf<Pair<String, Int>>()
+    val cambios = mutableListOf<Triple<String, EstadoDuelo, MotivoDuelo?>>()
+
+    override fun miUid() = "ana"
+    override fun duelos(): Flow<List<Duelo>> = duelosFlujo
+    override fun duelo(id: String): Flow<Duelo?> = duelosFlujo.map { l -> l.firstOrNull { it.id == id } }
+    override fun amigos(): Flow<List<JugadorEncontrado>> = amigosFlujo
+    override suspend fun jugador(uid: String) = amigosFlujo.value.firstOrNull { it.uid == uid } ?: JugadorEncontrado(uid, "Ana", 0)
+
+    override suspend fun crear(retado: String, dificultad: Int): String {
+        if (falla) error("sin red")
+        creados += retado to dificultad
+        val id = "d${creados.size}"
+        duelosFlujo.value = duelosFlujo.value + Duelo(id, "ana", retado, EstadoDuelo.ESPERANDO, dificultad, "img", 7, 0)
+        return id
+    }
+
+    override suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo?) {
+        if (falla) error("sin red")
+        cambios += Triple(duelo.id, estado, motivo)
+        duelosFlujo.value = duelosFlujo.value.map { if (it.id == duelo.id) it.copy(estado = estado, motivo = motivo) else it }
+    }
+}
