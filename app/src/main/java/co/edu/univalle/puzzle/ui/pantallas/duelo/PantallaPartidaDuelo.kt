@@ -15,6 +15,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
+import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,8 +59,8 @@ import co.edu.univalle.puzzle.ui.pantallas.partida.Herramienta
 /**
  * Partida del duelo (T-38, RF-25): el mismo tablero para los dos, con el límite de la dificultad,
  * pistas (máximo 2) y sin pausa ni reinicio; para salir está «Abandonar duelo» (08d). Al terminar
- * se ve la 27 · Esperando al rival hasta que llega el final. El marcador en vivo del rival (08) y
- * la pantalla 09 · Resultado con el desglose son tarjetas del siguiente sprint.
+ * se ve la 27 · Esperando al rival hasta que llega el final.
+ * T-39 (RF-27): la pantalla 08 muestra en vivo el avance y los puntos estimados del rival.
  */
 @Composable
 fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
@@ -60,6 +70,10 @@ fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
     )
     val e by vm.estado.collectAsStateWithLifecycle()
     var confirmarAbandono by remember { mutableStateOf(false) }
+    // T-40: en segundo plano no se envía la señal de vida (cuenta como perder la conexión).
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val estadoCiclo by ciclo.currentStateFlow.collectAsState()
+    LaunchedEffect(estadoCiclo) { vm.enPrimerPlano(estadoCiclo.isAtLeast(Lifecycle.State.STARTED)) }
     val nombreRival = e.rival?.nombre?.substringBefore(' ')?.ifBlank { null } ?: "Tu rival"
 
     BackHandler {
@@ -95,37 +109,66 @@ fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
                 key = "tablero-duelo-$dueloId",
                 factory = PartidaViewModel.fabrica(mezclado.tablero, e.limiteMs, alTerminar = vm::terminar, mezclado = mezclado)
             )
-            Tablero(partida, e, duelo.dificultad, alAbandonar = { confirmarAbandono = true })
+            Tablero(partida, vm, e, duelo.dificultad, nombreRival, alAbandonar = { confirmarAbandono = true })
         }
     }
 }
 
+/** 08 · VS · Partida en vivo (T-39). */
 @Composable
-private fun Tablero(vm: PartidaViewModel, e: EstadoPartidaDuelo, dificultad: Int, alAbandonar: () -> Unit) {
+private fun Tablero(
+    vm: PartidaViewModel,
+    duelo: PartidaDueloViewModel,
+    e: EstadoPartidaDuelo,
+    dificultad: Int,
+    nombreRival: String,
+    alAbandonar: () -> Unit
+) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val p = estado.partida
-    val porPista = Puntaje.coeficientes(dificultad).porPista
+    // Cada movimiento o pista se publica para el rival (RF-27).
+    LaunchedEffect(p.movimientos, p.pistas) { duelo.avanzar(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, p.pistas) }
+    val c = Puntaje.coeficientes(dificultad)
+    val jugadoS = (e.limiteMs / 1000 - estado.segundosVisibles).coerceAtLeast(0)
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF2B2740)).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("DUELO EN VIVO · ${dificultad}×$dificultad · QUEDAN", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
-            Text(
-                formatoReloj(estado.segundosVisibles),
-                color = if (estado.segundosVisibles <= 10) RojoDuelo else Color.White,
-                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold
-            )
-            Text("Tú vs ${e.rival?.nombre ?: "rival"}", color = Color.White)
+        MarcadorVs(
+            dificultad = dificultad,
+            segundos = estado.segundosVisibles,
+            mio = AvanceDuelo(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, jugadoS * 1000, p.pistas),
+            rival = e.avanceRival ?: AvanceDuelo.inicial(dificultad),
+            jugadorRival = e.rival,
+            nombreRival = nombreRival,
+            conexionPropia = e.senalPropia.conexion,
+            conexionRival = e.senalRival.conexion,
+            alCerrar = alAbandonar
+        )
+        TarjetaDuelo {
+            Text("Actividad del rival", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(VerdeDuelo))
+                Text(ActividadRival.texto(nombreRival, e.avanceRival), modifier = Modifier.weight(1f))
+                if (e.avanceRival != null) {
+                    Text(
+                        ActividadRival.hace(e.ahoraMs - e.rivalVistoEnMs),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Dato("${p.movimientos}", "Movimientos")
             Dato("${p.piezasEnSuLugar}/${p.totalPiezas}", "Piezas OK")
+            Dato(formatoReloj(jugadoS), "Tiempo jugado")
         }
+        Text(
+            "Fórmula de puntos: ${formatoPuntos(c.base)} − ${formatoDecimal(c.porSegundo)} por segundo − " +
+                "${formatoDecimal(c.porMovimiento)} por movimiento − ${c.porPista} por pista",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(8.dp)) {
             TableroPuzzle(
                 tablero = p.tablero,
@@ -138,7 +181,7 @@ private fun Tablero(vm: PartidaViewModel, e: EstadoPartidaDuelo, dificultad: Int
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Herramienta(
-                "?", "Pista", "${Pistas.MAXIMO - p.pistas} · −$porPista pts",
+                "?", "Pista", "${Pistas.MAXIMO - p.pistas} · −${c.porPista} pts",
                 habilitada = p.puedePedirPista && estado.pista == null,
                 colorIcono = NaranjaDuelo.copy(alpha = 0.25f),
                 alTocar = vm::pedirPista
@@ -147,6 +190,89 @@ private fun Tablero(vm: PartidaViewModel, e: EstadoPartidaDuelo, dificultad: Int
         }
     }
 }
+
+/** Marcador VS de la pantalla 08: tiempo que queda y el avance de cada jugador. */
+@Composable
+private fun MarcadorVs(
+    dificultad: Int,
+    segundos: Long,
+    mio: AvanceDuelo,
+    rival: AvanceDuelo,
+    jugadorRival: JugadorEncontrado?,
+    nombreRival: String,
+    conexionPropia: Conexion,
+    conexionRival: Conexion,
+    alCerrar: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF2B2740)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = alCerrar) { Text("×", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("DUELO EN VIVO · ${dificultad}×$dificultad · QUEDAN", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    formatoReloj(segundos),
+                    color = if (segundos <= 10) RojoDuelo else Color.White,
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold
+                )
+            }
+            Box(Modifier.size(48.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            JugadorEnVivo(null, "Tú", mio, null, conexionPropia, Modifier.weight(1f))
+            Box(Modifier.size(36.dp).clip(CircleShape).background(NaranjaDuelo), contentAlignment = Alignment.Center) {
+                Text("VS", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            }
+            JugadorEnVivo(jugadorRival, nombreRival, rival, rival.puntosEstimados(dificultad), conexionRival, Modifier.weight(1f))
+        }
+    }
+}
+
+/** Un jugador del marcador: avatar, piezas, barra y, para el rival, los puntos estimados (RF-27). */
+@Composable
+private fun JugadorEnVivo(
+    jugador: JugadorEncontrado?,
+    nombre: String,
+    avance: AvanceDuelo,
+    estimados: Int?,
+    conexion: Conexion,
+    modifier: Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 32.dp)
+            Text(nombre, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Text("${avance.piezas}/${avance.total} piezas", color = Color.White, style = MaterialTheme.typography.bodySmall)
+        LinearProgressIndicator(
+            progress = { avance.progreso },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (jugador == null) MaterialTheme.colorScheme.primary else VerdeDuelo,
+            trackColor = Color.White.copy(alpha = 0.2f)
+        )
+        if (estimados != null) {
+            Text("≈ ${formatoPuntos(estimados)} pts", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+        }
+        // T-40: «Conectado» o «Sin conexión» según la señal de vida.
+        val conectado = conexion == Conexion.CONECTADO
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (conectado) VerdeDuelo else RojoDuelo))
+            Text(
+                if (conectado) "Conectado" else "Sin conexión",
+                color = if (conectado) VerdeDuelo else RojoDuelo, style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+/** 1.5 → «1,5» y 1.0 → «1». */
+private fun formatoDecimal(n: Double): String =
+    if (n % 1.0 == 0.0) n.toInt().toString() else n.toString().replace('.', ',')
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Dato(valor: String, etiqueta: String) {

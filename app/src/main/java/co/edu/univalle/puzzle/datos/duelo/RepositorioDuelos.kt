@@ -4,15 +4,18 @@ import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
@@ -28,6 +31,12 @@ interface FuenteDuelos {
     /** Crea el desafío con imagen y semilla automáticas (RF-25); devuelve su id. */
     suspend fun crear(retado: String, dificultad: Int): String
     suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo? = null)
+
+    /** Avance en vivo de un jugador del duelo (T-39, RF-27); null mientras no publica nada. */
+    fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = emptyFlow()
+
+    /** Publica el avance propio en «duelos/{id}/vivo/{uid}». */
+    suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {}
 }
 
 /**
@@ -104,6 +113,39 @@ class RepositorioDuelos(
             motivo?.let { put("motivo", it.clave) }
         }
         coleccion.document(duelo.id).update(campos).await()
+    }
+
+    override fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = callbackFlow {
+        // Solo lo que ya confirmó el servidor: así la señal propia también sirve para saber si
+        // este teléfono sigue conectado (T-40).
+        val registro = coleccion.document(dueloId).collection(Colecciones.VIVO).document(uid)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { d, _ ->
+                if (d == null || !d.exists() || d.metadata.hasPendingWrites() || d.metadata.isFromCache) return@addSnapshotListener
+                trySend(
+                    AvanceDuelo(
+                        piezas = (d.getLong("piezas") ?: 0).toInt(),
+                        total = (d.getLong("total") ?: 0).toInt(),
+                        movimientos = (d.getLong("movimientos") ?: 0).toInt(),
+                        tiempoMs = d.getLong("tiempoMs") ?: 0,
+                        pistas = (d.getLong("pistas") ?: 0).toInt()
+                    )
+                )
+            }
+        awaitClose { registro.remove() }
+    }
+
+    override suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {
+        val yo = Nube.uid ?: return
+        coleccion.document(dueloId).collection(Colecciones.VIVO).document(yo).set(
+            mapOf(
+                "piezas" to avance.piezas,
+                "total" to avance.total,
+                "movimientos" to avance.movimientos,
+                "tiempoMs" to avance.tiempoMs,
+                "pistas" to avance.pistas,
+                "latido" to FieldValue.serverTimestamp()
+            )
+        ).await()
     }
 
     companion object {

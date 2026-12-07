@@ -2,10 +2,12 @@ package co.edu.univalle.puzzle.ui.pantallas.duelo
 
 import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
+import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +34,20 @@ class FuenteDuelosFalsa(
         val id = "d${creados.size}"
         duelosFlujo.value = duelosFlujo.value + Duelo(id, "ana", retado, EstadoDuelo.ESPERANDO, dificultad, "img", 7, 0)
         return id
+    }
+
+    /** Avance en vivo de cada jugador (T-39) y lo que publicó «ana». */
+    val avances = MutableStateFlow<Map<String, AvanceDuelo>>(emptyMap())
+    val publicados = mutableListOf<AvanceDuelo>()
+    /** Señales propias que confirma el servidor, una por cada envío (T-40). */
+    private val propios = MutableSharedFlow<AvanceDuelo>(replay = 1, extraBufferCapacity = 64)
+    override fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> =
+        if (uid == miUid()) propios else avances.map { it[uid] }
+    /** Sin red, lo publicado no llega al servidor y no vuelve confirmado. */
+    var sinRed = false
+    override suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {
+        publicados += avance
+        if (!sinRed) propios.tryEmit(avance)
     }
 
     override suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo?) {
