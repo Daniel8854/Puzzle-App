@@ -42,6 +42,8 @@ interface CierreDeDuelo {
     suspend fun terminar(duelo: Duelo, uid: String, resultado: ResultadoPartida)
     suspend fun abandonar(duelo: Duelo, uid: String)
     suspend fun cerrarPorTiempo(duelo: Duelo)
+    /** T-81: el rival pasó 20 s sin señal. */
+    suspend fun cerrarPorSenal(duelo: Duelo)
 }
 
 enum class FaseDuelo { CARGANDO, JUGANDO, ENVIANDO, ESPERANDO_RIVAL, TERMINADO }
@@ -87,6 +89,7 @@ class PartidaDueloViewModel(
     private val yo: String? = fuente.miUid()
     private var empezoEnMs = 0L
     private var cerrando = false
+    private var ultimoIntentoSenalMs = Long.MIN_VALUE / 2
     /** Último avance propio sin enviar: se envía uno cada [ActividadRival.ENVIO_MIN_MS] como mucho. */
     private val pendiente = MutableStateFlow<AvanceDuelo?>(null)
     /** Señal de vida (T-40): último avance enviado y cuándo, para repetirlo cada 2 s. */
@@ -201,6 +204,20 @@ class PartidaDueloViewModel(
             )
         }
         latir()
+        // T-81: el rival no volvió en 15 s (y yo sigo conectado): se cierra el duelo por falta de señal.
+        val ahora = _estado.value
+        if (!cerrando && ahora.fase != FaseDuelo.TERMINADO && ahora.fase != FaseDuelo.CARGANDO
+            && ahora.senalRival.conexion == Conexion.VENCIDA && ahora.senalPropia.conexion == Conexion.CONECTADO
+            && reloj() - ultimoIntentoSenalMs >= SenalDeVida.INTERVALO_MS
+        ) {
+            cerrando = true
+            ultimoIntentoSenalMs = reloj()
+            viewModelScope.launch {
+                runCatching { cierre.cerrarPorSenal(d) }
+                cerrando = false
+            }
+            return
+        }
         if (e.fase != FaseDuelo.ESPERANDO_RIVAL || cerrando) return
         if (!ReglasDuelo.tiempoAgotado(d, reloj(), e.limiteMs)) return
         cerrando = true
@@ -251,6 +268,7 @@ class PartidaDueloViewModel(
                     override suspend fun terminar(duelo: Duelo, uid: String, resultado: ResultadoPartida) = nube.terminar(duelo, uid, resultado)
                     override suspend fun abandonar(duelo: Duelo, uid: String) = nube.abandonar(duelo, uid)
                     override suspend fun cerrarPorTiempo(duelo: Duelo) = nube.cerrarPorTiempo(duelo)
+                    override suspend fun cerrarPorSenal(duelo: Duelo) = nube.cerrarPorSenal(duelo)
                 }
                 PartidaDueloViewModel(id, fuente, catalogoJuego(context), cierre)
             }
