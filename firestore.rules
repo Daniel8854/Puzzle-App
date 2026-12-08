@@ -225,6 +225,39 @@ service cloud.firestore {
       }
       allow update: if conSesion() && request.auth.uid in jugadores() && finaliza();
 
+      // ---------- Desconexión y abandono por falta de señal (T-81, RF-29, SRS 3.2.4) ----------
+      // Igual que ReglasDesconexion.kt: abandona quien pasa 20 s sin señal (5 s + ventana de 15 s)
+      // sin haber completado; si el otro seguía con señal (o ya completó) gana el otro, y si
+      // también estaba sin señal el duelo se cancela. La hora es la del servidor.
+      function latidoDe(uid) {
+        let ruta = docEn('duelos/' + duelo + '/vivo/' + uid);
+        return exists(ruta) ? get(ruta).data.latido : resource.data.actualizadoEn;
+      }
+      function vencioSenal(latido) { return request.time > latido + duration.value(20, 's'); }
+      function conSenalAlVencer(propio, delOtro) { return propio > delOtro + duration.value(15, 's'); }
+      function porSenal() {
+        let d = resource.data;
+        let nuevo = request.resource.data;
+        let la = latidoDe(d.retador);
+        let lb = latidoDe(d.retado);
+        let ca = completo(resultadoDe(d.retador));
+        let cb = completo(resultadoDe(d.retado));
+        let venceA = vencioSenal(la) && !ca;
+        let venceB = vencioSenal(lb) && !cb;
+        let ganaB = venceA && (conSenalAlVencer(lb, la) || cb);
+        let ganaA = venceB && (conSenalAlVencer(la, lb) || ca);
+        return resource.data.estado == 'en_curso'
+          && nuevo.motivo == 'sin_senal'
+          && nuevo.actualizadoEn == request.time
+          && ((nuevo.estado == 'finalizado'
+                && soloCambia(['estado', 'motivo', 'ganador', 'actualizadoEn'])
+                && ((ganaA && nuevo.ganador == d.retador) || (ganaB && nuevo.ganador == d.retado)))
+            || (nuevo.estado == 'cancelado'
+                && soloCambia(['estado', 'motivo', 'actualizadoEn'])
+                && !ganaA && !ganaB && (venceA || venceB) && !ca && !cb));
+      }
+      allow update: if conSesion() && request.auth.uid in jugadores() && porSenal();
+
       // Avance en vivo (T-39, RF-27): cada jugador publica el suyo mientras el duelo está en curso y
       // solo los dos jugadores lo leen. «latido» es la hora del servidor de la última señal.
       match /vivo/{jugador} {
@@ -241,10 +274,15 @@ service cloud.firestore {
         }
         allow read: if conSesion()
           && (elDuelo().retador == request.auth.uid || elDuelo().retado == request.auth.uid);
-        allow create, update: if conSesion() && jugador == request.auth.uid
-          && (elDuelo().retador == jugador || elDuelo().retado == jugador)
-          && elDuelo().estado == 'en_curso'
-          && avanceValido(request.resource.data, elDuelo());
+        function puedePublicar() {
+          return conSesion() && jugador == request.auth.uid
+            && (elDuelo().retador == jugador || elDuelo().retado == jugador)
+            && elDuelo().estado == 'en_curso'
+            && avanceValido(request.resource.data, elDuelo());
+        }
+        allow create: if puedePublicar();
+        // T-81: quien pasa 20 s sin señal ya abandonó; no se le aceptan más señales.
+        allow update: if puedePublicar() && request.time <= resource.data.latido + duration.value(20, 's');
         allow delete: if false;
       }
 

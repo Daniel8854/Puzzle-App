@@ -4,6 +4,8 @@ import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.datos.ranking.RankingNube
 import co.edu.univalle.puzzle.dominio.duelo.Actor
+import co.edu.univalle.puzzle.dominio.duelo.Desenlace
+import co.edu.univalle.puzzle.dominio.duelo.ReglasDesconexion
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
@@ -67,6 +69,39 @@ class CierreDuelo {
         val delRetado = resultados.document(duelo.retado).get().await().takeIf { it.exists() }?.let(::aResultado)
         duelos.document(duelo.id).update(cierre(duelo, ReglasDuelo.ganador(delRetador, delRetado))).await()
         Nube.uid?.let { RankingNube().sumarTrofeos(duelo.id, it) }
+    }
+
+    /**
+     * Cierra el duelo cuando un jugador pasó 20 s sin señal (T-81, SRS 3.2.4): gana el que seguía
+     * conectado, o se cancela si los dos se desconectaron. Las reglas lo comprueban con la hora del
+     * servidor; si todavía no toca, la escritura se rechaza y se vuelve a intentar en el siguiente pulso.
+     */
+    suspend fun cerrarPorSenal(duelo: Duelo, ahoraMs: Long = System.currentTimeMillis()) {
+        val ref = duelos.document(duelo.id)
+        fun latido(uid: String) = suspend {
+            ref.collection(Colecciones.VIVO).document(uid).get().await()
+                .getTimestamp("latido")?.toDate()?.time ?: duelo.actualizadoEnMs
+        }
+        fun completo(uid: String) = suspend {
+            ref.collection(Colecciones.RESULTADOS).document(uid).get().await().getBoolean("completada") == true
+        }
+        val desenlace = ReglasDesconexion.desenlace(
+            latido(duelo.retador)(), latido(duelo.retado)(),
+            completo(duelo.retador)(), completo(duelo.retado)(), ahoraMs
+        ) ?: return
+        val cambios = mutableMapOf<String, Any>(
+            "motivo" to MotivoDuelo.SIN_SENAL.clave,
+            "actualizadoEn" to FieldValue.serverTimestamp()
+        )
+        when (desenlace) {
+            Desenlace.CANCELADO -> cambios["estado"] = EstadoDuelo.CANCELADO.clave
+            Desenlace.GANA_RETADOR, Desenlace.GANA_RETADO -> {
+                cambios["estado"] = EstadoDuelo.FINALIZADO.clave
+                cambios["ganador"] = if (desenlace == Desenlace.GANA_RETADOR) duelo.retador else duelo.retado
+            }
+        }
+        ref.update(cambios).await()
+        if (desenlace != Desenlace.CANCELADO) Nube.uid?.let { RankingNube().sumarTrofeos(duelo.id, it) }
     }
 
     /** «Abandonar duelo» (RF-29): gana el rival de inmediato. */

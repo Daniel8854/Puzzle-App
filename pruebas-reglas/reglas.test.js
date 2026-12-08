@@ -469,6 +469,58 @@ test('no se publica avance si el duelo no está en curso', async () => {
   await assertFails(publicar(alicia(), 'alicia', avance()));
 });
 
+// ---------- Desconexión (T-81) ----------
+
+/** Última señal de [uid] hace [hace] ms. */
+const latidoHace = (uid, hace) => entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `duelos/d1/vivo/${uid}`), {
+  piezas: 3, total: 15, movimientos: 10, tiempoMs: 20000, pistas: 0, latido: Timestamp.fromMillis(Date.now() - hace),
+}));
+const porSenal = (db, estado, ganador) => updateDoc(doc(db, 'duelos/d1'), ganador
+  ? { estado, motivo: 'sin_senal', ganador, actualizadoEn: serverTimestamp() }
+  : { estado, motivo: 'sin_senal', actualizadoEn: serverTimestamp() });
+
+test('quien pasa 20 s sin señal pierde y el que sigue conectado gana', async () => {
+  await dueloEnCurso();
+  await latidoHace('alicia', 1000);
+  await latidoHace('bob', 10000);
+  await assertFails(porSenal(alicia(), 'finalizado', 'alicia'));
+  await latidoHace('bob', 25000);
+  await assertFails(porSenal(alicia(), 'finalizado', 'bob'));
+  await assertFails(porSenal(alicia(), 'cancelado'));
+  await assertFails(porSenal(carlos(), 'finalizado', 'alicia'));
+  await assertSucceeds(porSenal(alicia(), 'finalizado', 'alicia'));
+});
+
+test('si los dos se desconectan a la vez el duelo se cancela sin ganador', async () => {
+  await dueloEnCurso();
+  await latidoHace('alicia', 24000);
+  await latidoHace('bob', 25000);
+  await assertFails(porSenal(alicia(), 'finalizado', 'alicia'));
+  await assertSucceeds(porSenal(alicia(), 'cancelado'));
+});
+
+test('quien no envió ninguna señal cuenta desde el inicio del duelo', async () => {
+  await dueloEnCurso(30000);
+  await latidoHace('alicia', 1000);
+  await assertSucceeds(porSenal(alicia(), 'finalizado', 'alicia'));
+});
+
+test('quien ya completó no pierde por desconectarse', async () => {
+  await dueloEnCurso();
+  await subirResultado(bob(), 'bob', resultado(30000));
+  await latidoHace('alicia', 1000);
+  await latidoHace('bob', 40000);
+  await assertFails(porSenal(alicia(), 'finalizado', 'alicia'));
+});
+
+test('quien ya pasó 20 s sin señal no puede volver a publicar', async () => {
+  await dueloEnCurso();
+  await latidoHace('bob', 25000);
+  await assertFails(publicar(bob(), 'bob', avance()));
+  await latidoHace('bob', 10000);
+  await assertSucceeds(publicar(bob(), 'bob', avance()));
+});
+
 // ---------- Puntos y trofeos por temporada (T-83) ----------
 
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });

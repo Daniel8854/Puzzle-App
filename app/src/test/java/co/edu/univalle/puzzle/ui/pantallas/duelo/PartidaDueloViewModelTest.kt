@@ -55,6 +55,7 @@ class PartidaDueloViewModelTest {
         }
         override suspend fun abandonar(duelo: Duelo, uid: String) { hechos += "abandonar:$uid" }
         override suspend fun cerrarPorTiempo(duelo: Duelo) { hechos += "tiempo" }
+        override suspend fun cerrarPorSenal(duelo: Duelo) { hechos += "senal" }
     }
 
     private val completado = ResultadoPartida(FinPartida.COMPLETADA, 40, 60_000, 15, 15)
@@ -196,6 +197,35 @@ class PartidaDueloViewModelTest {
         vm.enPrimerPlano(true)
         advanceUntilIdle()
         assertEquals(2, fuente.publicados.size)
+    }
+
+    // ---------- T-81: cierre por falta de señal ----------
+
+    @Test
+    fun `si el rival no vuelve en 15 s se cierra el duelo por falta de senal`() = runTest(despachador) {
+        val cierre = CierreFalso()
+        val vm = PartidaDueloViewModel("d1", FuenteDuelosFalsa(duelos = listOf(enCurso)), catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        segundos(19)
+        assertTrue("senal" !in cierre.hechos)
+        segundos(1)
+        assertEquals(listOf("senal"), cierre.hechos)
+        // Si las reglas todavía no lo aceptan, se reintenta cada 2 s y no en cada pulso.
+        segundos(1)
+        assertEquals(1, cierre.hechos.count { it == "senal" })
+        segundos(1)
+        assertEquals(2, cierre.hechos.count { it == "senal" })
+    }
+
+    @Test
+    fun `sin conexion propia no se intenta cerrar por el rival`() = runTest(despachador) {
+        val cierre = CierreFalso()
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.sinRed = true
+        segundos(25)
+        assertTrue("senal" !in cierre.hechos)
     }
 
     @Test
