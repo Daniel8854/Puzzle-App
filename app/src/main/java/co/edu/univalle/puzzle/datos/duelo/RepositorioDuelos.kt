@@ -20,39 +20,26 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
-/** Lo que las pantallas de duelo necesitan de la nube (T-36, T-37, T-38). Interfaz para probar con datos falsos. */
 interface FuenteDuelos {
-    /** Uid de la cuenta con sesión, o null si es invitado. */
     fun miUid(): String?
-    /** Todos los duelos donde participo, como retador o retado, en vivo. */
     fun duelos(): Flow<List<Duelo>>
     fun duelo(id: String): Flow<Duelo?>
     fun amigos(): Flow<List<JugadorEncontrado>>
     suspend fun jugador(uid: String): JugadorEncontrado?
-    /** Crea el desafío con imagen y semilla automáticas (RF-25); devuelve su id. */
     suspend fun crear(retado: String, dificultad: Int): String
     suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo? = null)
 
-    /** Avance en vivo de un jugador del duelo (T-39, RF-27); null mientras no publica nada. */
     fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = emptyFlow()
 
-    /** Publica el avance propio en «duelos/{id}/vivo/{uid}». */
     suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {}
 
-    /** Resultados subidos por cada jugador (T-41), ya confirmados por el servidor. */
     fun resultados(dueloId: String): Flow<Map<String, ResultadoSubido>> = emptyFlow()
 
-    /** Validaciones cruzadas: por cada teléfono que validó, si el resultado del otro cuadró (T-41). */
     fun validaciones(dueloId: String): Flow<Map<String, Boolean>> = emptyFlow()
 
-    /** Publica mi validación del resultado del rival en «duelos/{id}/validaciones/{uid}». */
     suspend fun validar(dueloId: String, valido: Boolean) {}
 }
 
-/**
- * Duelos en Firestore. Con el plan Spark no hay servidor: el retador elige al azar la imagen del
- * catálogo incluido en la app (ninguno de los dos la escoge, RF-25) y la semilla de la mezcla.
- */
 class RepositorioDuelos(
     private val catalogo: RepositorioCatalogo,
     private val aleatorio: Random = Random.Default
@@ -126,8 +113,6 @@ class RepositorioDuelos(
     }
 
     override fun avance(dueloId: String, uid: String): Flow<AvanceDuelo?> = callbackFlow {
-        // Solo lo que ya confirmó el servidor: así la señal propia también sirve para saber si
-        // este teléfono sigue conectado (T-40).
         val registro = coleccion.document(dueloId).collection(Colecciones.VIVO).document(uid)
             .addSnapshotListener(MetadataChanges.INCLUDE) { d, _ ->
                 if (d == null || !d.exists() || d.metadata.hasPendingWrites() || d.metadata.isFromCache) return@addSnapshotListener
@@ -191,7 +176,6 @@ class RepositorioDuelos(
     }
 
     companion object {
-        /** Lee un duelo de Firestore; null si le falta algún dato. */
         fun duelo(d: DocumentSnapshot): Duelo? {
             if (!d.exists()) return null
             val estado = EstadoDuelo.desde(d.getString("estado")) ?: return null
@@ -203,8 +187,8 @@ class RepositorioDuelos(
                 dificultad = (d.getLong("dificultad") ?: return null).toInt(),
                 imagenId = d.getString("imagenId").orEmpty(),
                 semilla = d.getLong("semilla") ?: 0,
-                // Mientras llega la hora del servidor se usa la del teléfono.
                 actualizadoEnMs = d.getTimestamp("actualizadoEn")?.toDate()?.time ?: System.currentTimeMillis(),
+                alAzar = d.getString("tipo") == RepositorioEmparejamiento.TIPO_AZAR,
                 motivo = MotivoDuelo.entries.firstOrNull { it.clave == d.getString("motivo") },
                 ganador = d.getString("ganador")
             )

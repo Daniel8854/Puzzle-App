@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,13 +42,10 @@ import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
 import co.edu.univalle.puzzle.ui.pantallas.amigos.TituloSeccion
 
-/**
- * Pantalla 17 · VS · Mis duelos (T-37, RF-24): desafíos recibidos con «Aceptar», los enviados que
- * esperan respuesta y el historial. Tocar un recibido abre su detalle (15).
- */
 @Composable
 fun PantallaMisDuelos(
     alNuevoDuelo: () -> Unit,
+    alRivalAlAzar: () -> Unit = {},
     alVerDesafio: (dueloId: String) -> Unit,
     alAbrirSala: (dueloId: String) -> Unit,
     alVolver: () -> Unit
@@ -129,6 +128,11 @@ fun PantallaMisDuelos(
             }
         }
         BotonPrincipal("⚔ Nuevo duelo", habilitado = true, alPulsar = alNuevoDuelo)
+        OutlinedButton(
+            onClick = alRivalAlAzar,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text("🎲 Rival al azar", fontWeight = FontWeight.SemiBold) }
     }
 }
 
