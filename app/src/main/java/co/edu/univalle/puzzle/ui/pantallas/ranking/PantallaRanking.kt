@@ -68,8 +68,9 @@ fun ContenidoRanking(
         bottomBar = { BarraInferior(Rutas.RANKING, alNavegar) },
         containerColor = MaterialTheme.colorScheme.background
     ) { relleno ->
+      Column(Modifier.fillMaxSize().padding(relleno)) {
         LazyColumn(
-            Modifier.fillMaxSize().padding(relleno).statusBarsPadding(),
+            Modifier.weight(1f).fillMaxWidth().statusBarsPadding(),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -120,6 +121,22 @@ fun ContenidoRanking(
                 }
             }
         }
+        if (!e.cargando && e.error == null) {
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                val propia = e.propia
+                if (propia != null) {
+                    FilaPosicion(propia.copy(nombre = "Tú · ${propia.nombre}"), e.pestana.unidad, e.textoPropio, resaltada = true)
+                } else {
+                    Text(
+                        e.textoPropio,
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).padding(14.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+      }
     }
 }
 

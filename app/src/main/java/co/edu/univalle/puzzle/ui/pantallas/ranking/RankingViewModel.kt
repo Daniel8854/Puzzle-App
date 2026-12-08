@@ -12,6 +12,7 @@ import co.edu.univalle.puzzle.dominio.ranking.PestanaRanking
 import co.edu.univalle.puzzle.dominio.ranking.Posicion
 import co.edu.univalle.puzzle.dominio.ranking.TablaRanking
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
+import co.edu.univalle.puzzle.dominio.ranking.Top10
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,8 @@ data class EstadoRanking(
     val actual: String = "",
     val cargando: Boolean = true,
     val filas: List<FilaVista> = emptyList(),
+    val propia: FilaVista? = null,
+    val textoPropio: String = "",
     val error: String? = null
 ) {
     val esActual: Boolean get() = temporada == actual
@@ -69,10 +72,25 @@ class RankingViewModel(
                     val j = perfiles[p.fila.uid]
                     FilaVista(p.puesto, p.fila.uid, j?.nombre?.ifBlank { null } ?: "Jugador", j?.avatar ?: 0, p.fila.total)
                 }
-                _estado.update { it.copy(cargando = false, filas = filas) }
+                val (propia, texto) = runCatching { propia(e.pestana, e.temporada, filas) }
+                    .getOrDefault(null to Top10.sinTotal(e.pestana))
+                _estado.update { it.copy(cargando = false, filas = filas, propia = propia, textoPropio = texto) }
             }
             r.onFailure { _estado.update { it.copy(cargando = false, error = "No se pudo cargar el ranking. Revisa tu conexión.") } }
         }
+    }
+
+    private suspend fun propia(p: PestanaRanking, temporada: String, filas: List<FilaVista>): Pair<FilaVista?, String> {
+        val yo = fuente.miUid() ?: return null to Top10.sinTotal(p)
+        val decimo = filas.getOrNull(Top10.PUESTOS - 1)?.total
+        filas.firstOrNull { it.uid == yo }?.let { return it to Top10.texto(it.puesto, it.total, decimo, p.unidad) }
+        if (p == PestanaRanking.AMIGOS) return null to Top10.sinTotal(p)
+        val mia = fuente.totales(temporada, listOf(yo), p.porTrofeos).firstOrNull()?.takeIf { it.total > 0 }
+            ?: return null to Top10.sinTotal(p)
+        val puesto = fuente.puesto(temporada, p.porTrofeos, mia)
+        val perfil = fuente.perfiles(listOf(yo))[yo]
+        val fila = FilaVista(puesto, yo, perfil?.nombre?.ifBlank { null } ?: "Tú", perfil?.avatar ?: 0, mia.total)
+        return fila to Top10.texto(puesto, mia.total, decimo, p.unidad)
     }
 
     private suspend fun posiciones(p: PestanaRanking, temporada: String): List<Posicion> = when (p) {

@@ -5,7 +5,10 @@ import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.ranking.FilaRanking
 import co.edu.univalle.puzzle.dominio.ranking.Posicion
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.DocumentSnapshot
+import java.util.Date
 import com.google.firebase.firestore.FieldPath
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -17,6 +20,7 @@ interface FuenteRanking {
     suspend fun totales(temporada: String, uids: List<String>, porTrofeos: Boolean): List<FilaRanking>
     suspend fun amigos(): List<String>
     suspend fun perfiles(uids: List<String>): Map<String, JugadorEncontrado>
+    suspend fun puesto(temporada: String, porTrofeos: Boolean, mia: FilaRanking): Int
 }
 
 class RepositorioRanking : FuenteRanking {
@@ -49,6 +53,16 @@ class RepositorioRanking : FuenteRanking {
                 }.getOrNull()
             }
         }.mapNotNull { it.await() }.associateBy { it.uid }
+    }
+
+    override suspend fun puesto(temporada: String, porTrofeos: Boolean, mia: FilaRanking): Int {
+        val campo = if (porTrofeos) "trofeos" else "puntos"
+        val jugadores = db.collection(Colecciones.TEMPORADAS).document(temporada).collection(Colecciones.JUGADORES)
+        val mas = jugadores.whereGreaterThan(campo, mia.total).count().get(AggregateSource.SERVER).await().count
+        val antes = jugadores.whereEqualTo(campo, mia.total)
+            .whereLessThan("alcanzadoEn", Timestamp(Date(mia.alcanzadoEnMs)))
+            .count().get(AggregateSource.SERVER).await().count
+        return (mas + antes).toInt() + 1
     }
 
     private fun fila(d: DocumentSnapshot, campo: String) = FilaRanking(

@@ -41,12 +41,15 @@ open class RankingViewModelTest {
         override suspend fun tabla(temporada: String, porTrofeos: Boolean): List<Posicion> {
             if (falla) error("sin red")
             pedidas += "$temporada:${if (porTrofeos) "trofeos" else "puntos"}"
-            return Clasificacion.ordenar(de(porTrofeos)[temporada].orEmpty().map { (uid, t) -> FilaRanking(uid, t, uid.length.toLong()) })
+            return Clasificacion.ordenar(de(porTrofeos)[temporada].orEmpty().map { (uid, t) -> FilaRanking(uid, t, uid.length.toLong()) }).take(limite)
         }
         override suspend fun totales(temporada: String, uids: List<String>, porTrofeos: Boolean) =
             de(porTrofeos)[temporada].orEmpty().filterKeys { it in uids }.map { (uid, t) -> FilaRanking(uid, t, 0) }
         override suspend fun amigos() = amigosDeAna
         override suspend fun perfiles(uids: List<String>) = uids.associateWith { JugadorEncontrado(it, it.replaceFirstChar(Char::uppercase), 1) }
+        var limite = 50
+        override suspend fun puesto(temporada: String, porTrofeos: Boolean, mia: FilaRanking): Int =
+            de(porTrofeos)[temporada].orEmpty().count { (uid, t) -> t > mia.total && uid != mia.uid } + 1
     }
 
     protected fun nube() = RankingFalso().apply {
@@ -100,6 +103,48 @@ open class RankingViewModelTest {
         assertEquals(listOf(90, 60, 60), e.filas.map { it.total })
         assertEquals("2026-12:trofeos", nube.pedidas.last())
         assertEquals("trofeos", e.pestana.unidad)
+    }
+
+    private fun conDoce(mios: Int) = RankingFalso().apply {
+        puntos["2026-12"] = (1..12).associate { "j$it" to 1100 - it * 100 + 1000 }.toMutableMap().also { it["ana"] = mios }
+    }
+
+    @Test
+    fun `dentro del top 10 la fila propia dice que estas en el top 10`() = runTest(despachador) {
+        val vm = RankingViewModel(nube()) { ahora }
+        advanceUntilIdle()
+        assertEquals(5, vm.estado.value.propia?.puesto)
+        assertEquals("Estás en el top 10", vm.estado.value.textoPropio)
+    }
+
+    @Test
+    fun `fuera del top 10 dice cuantos puntos faltan para el puesto 10`() = runTest(despachador) {
+        val vm = RankingViewModel(conDoce(950)) { ahora }
+        advanceUntilIdle()
+        assertEquals(12, vm.estado.value.propia?.puesto)
+        assertEquals("Te faltan 151 pts para el top 10", vm.estado.value.textoPropio)
+    }
+
+    @Test
+    fun `si no estoy entre las filas cargadas el puesto se cuenta en el servidor`() = runTest(despachador) {
+        val nube = conDoce(950).apply { limite = 10 }
+        val vm = RankingViewModel(nube) { ahora }
+        advanceUntilIdle()
+        assertEquals(12, vm.estado.value.propia?.puesto)
+        assertEquals(950, vm.estado.value.propia?.total)
+        assertEquals("Te faltan 151 pts para el top 10", vm.estado.value.textoPropio)
+    }
+
+    @Test
+    fun `sin total en la temporada se invita a jugar`() = runTest(despachador) {
+        val nube = nube().apply { puntos["2026-12"]!!.remove("ana") }
+        val vm = RankingViewModel(nube) { ahora }
+        advanceUntilIdle()
+        assertEquals(null, vm.estado.value.propia)
+        assertEquals("Completa una partida de Clásico o Contrarreloj para entrar al ranking", vm.estado.value.textoPropio)
+        vm.elegirPestana(PestanaRanking.DUELOS)
+        advanceUntilIdle()
+        assertEquals("Gana o empata un duelo para entrar al ranking", vm.estado.value.textoPropio)
     }
 
     @Test
