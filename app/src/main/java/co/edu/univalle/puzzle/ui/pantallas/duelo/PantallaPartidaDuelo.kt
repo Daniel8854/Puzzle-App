@@ -27,6 +27,11 @@ import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.TipoAviso
 import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
+import co.edu.univalle.puzzle.dominio.duelo.DesgloseDuelo
+import co.edu.univalle.puzzle.dominio.duelo.FilaDesglose
+import co.edu.univalle.puzzle.dominio.duelo.TituloResultado
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.OutlinedButton
@@ -71,7 +76,12 @@ import co.edu.univalle.puzzle.ui.pantallas.partida.Herramienta
  * T-39 (RF-27): la pantalla 08 muestra en vivo el avance y los puntos estimados del rival.
  */
 @Composable
-fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
+fun PantallaPartidaDuelo(
+    dueloId: String,
+    alSalir: () -> Unit,
+    alInicio: () -> Unit = alSalir,
+    alRevancha: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val vm: PartidaDueloViewModel = viewModel(
         key = "partida-duelo-$dueloId", factory = PartidaDueloViewModel.fabrica(dueloId, context, fuenteDuelos(context))
@@ -110,7 +120,7 @@ fun PantallaPartidaDuelo(dueloId: String, alSalir: () -> Unit) {
         return
     }
     when (e.fase) {
-        FaseDuelo.TERMINADO -> Final(vm, e, nombreRival, alSalir)
+        FaseDuelo.TERMINADO -> Final(vm, e, nombreRival, alInicio, alRevancha)
         FaseDuelo.ENVIANDO, FaseDuelo.ESPERANDO_RIVAL -> EsperandoRival(vm, e, nombreRival)
         else -> {
             val partida: PartidaViewModel = viewModel(
@@ -349,57 +359,173 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
     }
 }
 
-/** Final del duelo: ganador, empate o cancelado, y los trofeos (SRS 3.2.4). */
+/**
+ * 09 · VS · Resultado (T-42, RF-30): cabecera con el desenlace, los dos jugadores con sus puntos,
+ * la tabla «Así se calcularon los puntos», el estado de la validación (T-41: 09, 09c, 09e) o del
+ * abandono (09d), los trofeos y los botones «↻ Pedir revancha» e «Inicio».
+ */
 @Composable
-private fun Final(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nombreRival: String, alSalir: () -> Unit) {
-    val cancelado = e.duelo?.estado == EstadoDuelo.CANCELADO
+private fun Final(
+    vm: PartidaDueloViewModel,
+    e: EstadoPartidaDuelo,
+    nombreRival: String,
+    alInicio: () -> Unit,
+    alRevancha: (String) -> Unit
+) {
+    val d = e.duelo ?: return
+    val yo = vm.miUid()
+    val cancelado = d.estado == EstadoDuelo.CANCELADO
     val gane = vm.soyGanador()
-    val (titulo, color) = when {
-        cancelado -> "Duelo cancelado" to MaterialTheme.colorScheme.onSurfaceVariant
-        e.validacion == EstadoValidacion.VALIDANDO -> "Validando resultado…" to MaterialTheme.colorScheme.onSurfaceVariant
-        e.validacion == EstadoValidacion.SIN_CONFIRMAR -> "Resultado sin confirmar" to NaranjaDuelo
-        gane == true -> "¡Ganaste!" to VerdeDuelo
-        gane == false -> "Ganó $nombreRival" to RojoDuelo
-        else -> "Empate" to NaranjaDuelo
+    LaunchedEffect(e.revanchaId) { e.revanchaId?.let(alRevancha) }
+    val mio = e.mio(yo)
+    val delRival = e.delRival(yo)
+    val colorCabecera = when {
+        cancelado || e.validacion == EstadoValidacion.VALIDANDO -> MaterialTheme.colorScheme.onSurfaceVariant
+        e.validacion == EstadoValidacion.SIN_CONFIRMAR -> NaranjaDuelo
+        gane == true -> VerdeDuelo
+        gane == false -> RojoDuelo
+        else -> NaranjaDuelo
     }
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(titulo, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = color)
-        if (!cancelado) {
-            Text("+${vm.trofeos()} trofeos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            e.miResultado?.let {
-                Text(
-                    "Tu partida: ${formatoPuntos(e.misPuntos)} pts · ${formatoReloj(it.tiempoMs / 1000)} · ${it.movimientos} movimientos",
-                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        // Cabecera · Resultado VS
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colorCabecera).padding(vertical = 22.dp, horizontal = 16.dp)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Text("🏆", style = MaterialTheme.typography.headlineMedium)
             }
-        } else {
-            Text("Sin ganador ni trofeos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                TituloResultado.para(d, yo, e.validacion, nombreRival),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center
+            )
+            Text(
+                listOfNotNull(e.tituloImagen, Desafios.etiqueta(d.dificultad), "En vivo").joinToString(" · "),
+                color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium
+            )
         }
-        EstadoResultado(e.validacion)
-        BotonPrincipal("Volver a Mis duelos", habilitado = true, alPulsar = alSalir)
+        // Jugadores
+        val validando = e.validacion == EstadoValidacion.VALIDANDO
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TarjetaResultado(
+                null, "Tú", if (gane == true) "Ganador" else "Tú",
+                if (validando) DesgloseDuelo.SIN_DATO else DesgloseDuelo.total(mio), gane == true, Modifier.weight(1f)
+            )
+            Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Text("VS", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            }
+            TarjetaResultado(
+                e.rival, nombreRival, if (gane == false) "Ganador" else "Rival",
+                if (validando) DesgloseDuelo.SIN_DATO else DesgloseDuelo.total(delRival), gane == false, Modifier.weight(1f)
+            )
+        }
+        // Tabla · Desglose de puntos
+        if (!cancelado) {
+            Text("Así se calcularon los puntos", fontWeight = FontWeight.Bold)
+            TablaDesglose(DesgloseDuelo.filas(d.dificultad, mio, delRival), nombreRival)
+        }
+        // Estado · validación (T-41) o abandono (09d)
+        val abandono = TituloResultado.abandono(d, yo, nombreRival)
+        if (abandono != null) {
+            EstadoResultado("Abandono", abandono, RojoDuelo, cargando = false)
+        } else {
+            EstadoResultado(e.validacion)
+        }
+        if (!cancelado && e.validacion != EstadoValidacion.VALIDANDO) {
+            Text(
+                "+${vm.trofeos()} trofeos de temporada",
+                Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold
+            )
+        }
+        e.error?.let { Text(it, color = RojoDuelo) }
+        BotonPrincipal(
+            if (e.pidiendoRevancha) "Enviando desafío…" else "↻ Pedir revancha",
+            habilitado = !e.pidiendoRevancha && e.validacion != EstadoValidacion.VALIDANDO,
+            alPulsar = vm::pedirRevancha
+        )
+        OutlinedButton(
+            onClick = alInicio,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text("Inicio", fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+private fun TarjetaResultado(
+    jugador: JugadorEncontrado?,
+    nombre: String,
+    rol: String,
+    puntos: String,
+    ganador: Boolean,
+    modifier: Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(if (ganador) VerdeDuelo.copy(alpha = 0.12f) else Color.White).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 44.dp)
+        Text(nombre, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) VerdeDuelo else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(puntos, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("puntos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun TablaDesglose(filas: List<FilaDesglose>, nombreRival: String) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+        FilaTabla("Criterio", null, "Tú", nombreRival, encabezado = true)
+        filas.forEach { FilaTabla(it.criterio, it.regla, it.mio, it.delRival, total = it.criterio == "Total") }
+    }
+}
+
+@Composable
+private fun FilaTabla(criterio: String, regla: String?, mio: String, delRival: String, encabezado: Boolean = false, total: Boolean = false) {
+    val peso = if (encabezado || total) FontWeight.Bold else FontWeight.Normal
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (encabezado || total) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1.3f)) {
+            Text(criterio, fontWeight = peso)
+            regla?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(mio, Modifier.weight(1f), textAlign = TextAlign.End, fontWeight = peso)
+        Text(delRival, Modifier.weight(1f), textAlign = TextAlign.End, fontWeight = peso)
     }
 }
 
 /** Estado del resultado (T-41): 09e validando, 09 confirmado por los dos teléfonos o 09c sin confirmar. */
 @Composable
 private fun EstadoResultado(validacion: EstadoValidacion) {
-    val (etiqueta, texto, color) = when (validacion) {
-        EstadoValidacion.VALIDANDO -> Triple("Validando", "Comprobando los movimientos de ambos", NaranjaDuelo)
-        EstadoValidacion.CONFIRMADO -> Triple("✓ Confirmado", "Validado por ambos teléfonos", VerdeDuelo)
-        EstadoValidacion.SIN_CONFIRMAR -> Triple("Sin confirmar", "Falta la validación del rival", RojoDuelo)
-        EstadoValidacion.NO_APLICA -> return
+    when (validacion) {
+        EstadoValidacion.VALIDANDO -> EstadoResultado("Validando", "Comprobando los movimientos de ambos", NaranjaDuelo, cargando = true)
+        EstadoValidacion.CONFIRMADO -> EstadoResultado("✓ Confirmado", "Validado por ambos teléfonos", VerdeDuelo, cargando = false)
+        EstadoValidacion.SIN_CONFIRMAR -> EstadoResultado("Sin confirmar", "Falta la validación del rival", RojoDuelo, cargando = false)
+        EstadoValidacion.NO_APLICA -> Unit
     }
+}
+
+@Composable
+private fun EstadoResultado(etiqueta: String, texto: String, color: Color, cargando: Boolean) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.12f)).padding(14.dp)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (validacion == EstadoValidacion.VALIDANDO) {
+        if (cargando) {
             CircularProgressIndicator(Modifier.size(18.dp), color = color, strokeWidth = 2.dp)
         }
         Text(etiqueta, color = color, fontWeight = FontWeight.Bold)

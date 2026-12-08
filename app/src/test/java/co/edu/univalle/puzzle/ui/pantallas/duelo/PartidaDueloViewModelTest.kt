@@ -6,6 +6,7 @@ import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
+import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
@@ -290,6 +291,49 @@ class PartidaDueloViewModelTest {
         advanceUntilIdle()
         assertEquals(EstadoValidacion.NO_APLICA, vm.estado.value.validacion)
         assertTrue(fuente.validacionesFlujo.value.isEmpty())
+    }
+
+    // ---------- T-42: resultado y revancha ----------
+
+    @Test
+    fun `pedir revancha crea un desafio al mismo rival con la misma dificultad`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana")))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.pedirRevancha()
+        vm.pedirRevancha()
+        advanceUntilIdle()
+        assertEquals(listOf("luis" to 4), fuente.creados)
+        assertNotNull(vm.estado.value.revanchaId)
+    }
+
+    @Test
+    fun `si no hay red la revancha avisa y se puede volver a pedir`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana")), falla = true)
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.pedirRevancha()
+        advanceUntilIdle()
+        assertNotNull(vm.estado.value.error)
+        fuente.falla = false
+        vm.pedirRevancha()
+        advanceUntilIdle()
+        assertNotNull(vm.estado.value.revanchaId)
+    }
+
+    @Test
+    fun `el desglose usa mi resultado y el del rival`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.terminar(completado)
+        advanceUntilIdle()
+        assertEquals(1880, vm.estado.value.mio("ana")?.puntos)
+        val delRival = ResultadoSubido(true, 30, 70_000, 0, 1885, "")
+        fuente.resultadosFlujo.value = mapOf("luis" to delRival)
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "luis"))
+        advanceUntilIdle()
+        assertEquals(delRival, vm.estado.value.delRival("ana"))
     }
 
     @Test
