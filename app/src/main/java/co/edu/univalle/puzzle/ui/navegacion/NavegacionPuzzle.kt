@@ -43,6 +43,7 @@ import co.edu.univalle.puzzle.ui.pantallas.PantallaInicio
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaAgregarAmigo
 import co.edu.univalle.puzzle.ui.pantallas.duelo.AvisoDesafio
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaCrearDesafio
+import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaBuscarRival
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaDesafioRecibido
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaMisDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaPartidaDuelo
@@ -59,23 +60,17 @@ import co.edu.univalle.puzzle.ui.pantallas.configuracion.PantallaEliminarCuenta
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaComoSeJuega
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaPartida
 
-/** Lleva a Inicio y borra las pantallas de acceso del historial. */
 fun NavHostController.irAInicio() = navigate(Rutas.INICIO) {
     popUpTo(Rutas.LOGIN) { inclusive = true }
 }
 
 @Composable
-/**
- * [rutaPendiente] es la pantalla que pidió abrir una notificación (T-62): se abre al llegar a Inicio
- * con la sesión iniciada, y luego se avisa con [alAbrirRuta].
- */
 fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}) {
     val nav = rememberNavController()
     val context = LocalContext.current
     val cuenta = remember { ServicioCuentaFirebase(context.applicationContext) }
     val volver: () -> Unit = { nav.popBackStack() }
     val crearCuenta: () -> Unit = { nav.navigate(Rutas.REGISTRO) }
-    // Quien entra con Google por primera vez completa su perfil antes de ir a Inicio (T-16).
     val entrarOCompletar: () -> Unit = {
         if (cuenta.perfilPendiente) {
             nav.navigate(Rutas.COMPLETAR_PERFIL) { popUpTo(Rutas.LOGIN) { inclusive = true } }
@@ -85,8 +80,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
     }
 
     NavHost(navController = nav, startDestination = Rutas.SPLASH) {
-
-        // ---------- Primer uso (T-21, RF-06): splash y, solo la primera vez, la bienvenida ----------
         composable(Rutas.SPLASH) {
             PantallaSplash { destino ->
                 val ruta = if (destino == DestinoInicial.BIENVENIDA) Rutas.BIENVENIDA else Rutas.LOGIN
@@ -99,13 +92,11 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             })
         }
 
-        // ---------- Acceso: pantallas de T-19 y T-65 con Firebase (T-15) ----------
         composable(Rutas.LOGIN) {
             val vm: LoginViewModel = viewModel(factory = LoginViewModel.fabrica(cuenta))
             PantallaLogin(
                 vm = vm,
                 alEntrar = { entrarOCompletar() },
-                // T-16: el selector de Google entrega el token y Firebase registra o inicia sesión.
                 alContinuarConGoogle = {
                     vm.continuarConGoogle { SelectorGoogle.pedirToken(context) }
                 },
@@ -121,7 +112,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             val vm: RegistroViewModel = viewModel(factory = RegistroViewModel.fabrica(cuenta))
             PantallaRegistro(
                 vm = vm,
-                // Con correo el perfil queda completo y va a Inicio; con Google puede faltar completarlo.
                 alRegistrado = { entrarOCompletar() },
                 alVolver = volver,
                 alVerPrivacidad = { nav.navigate(Rutas.PRIVACIDAD) },
@@ -144,7 +134,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
         composable(Rutas.PRIVACIDAD) { PantallaAvisoPrivacidad(alEntendido = volver, alVolver = volver) }
 
-        // ---------- Juego ----------
         composable(Rutas.INICIO) {
             val cuentaActual by SesionLocal.cuentaId.collectAsStateWithLifecycle()
             if (cuentaActual != SesionLocal.INVITADO) {
@@ -161,7 +150,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     alNavegar = { ruta -> nav.navigate(ruta) },
                     alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId, j.continuar)) }
                 )
-                // 15b (T-37): aviso del desafío recibido con la app abierta, sobre la barra inferior.
                 if (cuentaActual != SesionLocal.INVITADO && Nube.disponible(LocalContext.current)) {
                     AvisoDesafio(
                         alVer = { id -> nav.navigate(Rutas.desafio(id)) },
@@ -199,7 +187,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 imagenId = Uri.decode(args?.getString("imagenId").orEmpty()),
                 alVolver = volver,
                 continuar = args?.getBoolean("continuar") ?: false,
-                // «Siguiente puzzle» reemplaza esta partida por la nueva (T-32).
                 alSiguiente = { modo, dificultad, imagenId ->
                     nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
                 },
@@ -209,7 +196,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             )
         }
 
-        // ---------- Fotos ----------
         composable(Rutas.MIS_FOTOS) {
             PantallaMisFotos(
                 alAgregarFoto = { nav.navigate(Rutas.PERMISO_FOTOS) },
@@ -245,7 +231,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             val fotoId = entrada.arguments?.getLong("fotoId") ?: 0L
             PantallaRecortar(
                 fotoId = fotoId,
-                // Después de recortar se crea el puzzle (T-48).
                 alListo = { nav.navigate(Rutas.nuevoPuzzle(fotoId)) { popUpTo(Rutas.RECORTAR) { inclusive = true } } },
                 alVolver = volver
             )
@@ -266,7 +251,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             )
         }
 
-        // ---------- Secciones que requieren cuenta ----------
         composable(Rutas.AMIGOS) {
             SeccionProtegida("Amigos", crearCuenta, volver) {
                 PantallaAgregarAmigo(
@@ -280,13 +264,21 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 PantallaMisAmigos(alAgregar = { nav.navigate(Rutas.AMIGOS) }, alVolver = volver)
             }
         }
-        // T-37: Mis duelos (17) con los desafíos recibidos y enviados, y el detalle (15, 15c).
         composable(Rutas.DUELO) {
             SeccionProtegida("Duelo VS", crearCuenta, volver) {
                 PantallaMisDuelos(
                     alNuevoDuelo = { nav.navigate(Rutas.CREAR_DESAFIO) },
+                    alRivalAlAzar = { nav.navigate(Rutas.BUSCAR_RIVAL) },
                     alVerDesafio = { id -> nav.navigate(Rutas.desafio(id)) },
                     alAbrirSala = { id -> nav.navigate(Rutas.salaDuelo(id)) },
+                    alVolver = volver
+                )
+            }
+        }
+        composable(Rutas.BUSCAR_RIVAL) {
+            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+                PantallaBuscarRival(
+                    alEmparejado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } },
                     alVolver = volver
                 )
             }
@@ -301,7 +293,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 )
             }
         }
-        // T-36: crear el desafío (07, o 25b sin amigos) y esperar la respuesta en la sala (16).
         composable(Rutas.CREAR_DESAFIO) {
             SeccionProtegida("Duelo VS", crearCuenta, volver) {
                 PantallaCrearDesafio(
@@ -321,7 +312,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 )
             }
         }
-        // T-38: el tablero del duelo después de la cuenta regresiva.
         composable(Rutas.PARTIDA_DUELO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
             val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
             SeccionProtegida("Duelo VS", crearCuenta, volver) {
@@ -329,7 +319,6 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     dueloId,
                     alSalir = volver,
                     alInicio = { nav.irAInicio() },
-                    // T-42: la revancha abre la sala del nuevo desafío.
                     alRevancha = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } }
                 )
             }

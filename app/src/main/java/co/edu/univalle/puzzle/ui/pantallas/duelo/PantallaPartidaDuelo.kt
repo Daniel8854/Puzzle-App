@@ -69,12 +69,6 @@ import co.edu.univalle.puzzle.ui.juego.formatoPuntos
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
 import co.edu.univalle.puzzle.ui.pantallas.partida.Herramienta
 
-/**
- * Partida del duelo (T-38, RF-25): el mismo tablero para los dos, con el límite de la dificultad,
- * pistas (máximo 2) y sin pausa ni reinicio; para salir está «Abandonar duelo» (08d). Al terminar
- * se ve la 27 · Esperando al rival hasta que llega el final.
- * T-39 (RF-27): la pantalla 08 muestra en vivo el avance y los puntos estimados del rival.
- */
 @Composable
 fun PantallaPartidaDuelo(
     dueloId: String,
@@ -88,7 +82,6 @@ fun PantallaPartidaDuelo(
     )
     val e by vm.estado.collectAsStateWithLifecycle()
     var confirmarAbandono by remember { mutableStateOf(false) }
-    // T-40: en segundo plano no se envía la señal de vida (cuenta como perder la conexión).
     val ciclo = LocalLifecycleOwner.current.lifecycle
     val estadoCiclo by ciclo.currentStateFlow.collectAsState()
     LaunchedEffect(estadoCiclo) { vm.enPrimerPlano(estadoCiclo.isAtLeast(Lifecycle.State.STARTED)) }
@@ -132,7 +125,6 @@ fun PantallaPartidaDuelo(
     }
 }
 
-/** 08 · VS · Partida en vivo (T-39). */
 @Composable
 private fun Tablero(
     vm: PartidaViewModel,
@@ -144,7 +136,6 @@ private fun Tablero(
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val p = estado.partida
-    // Cada movimiento o pista se publica para el rival (RF-27).
     LaunchedEffect(p.movimientos, p.pistas) { duelo.avanzar(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, p.pistas) }
     val c = Puntaje.coeficientes(dificultad)
     val jugadoS = (e.limiteMs / 1000 - estado.segundosVisibles).coerceAtLeast(0)
@@ -164,7 +155,6 @@ private fun Tablero(
             conexionRival = e.senalRival.conexion,
             alCerrar = alAbandonar
         )
-        // T-74: 08 · avance del rival, 08b · rival sin conexión con «Esperando rival» y 15 s, 08c · sin conexión.
         val aviso = ActividadRival.aviso(nombreRival, e.avanceRival, e.senalRival, e.senalPropia, e.ahoraMs - e.rivalVistoEnMs)
         val colorAviso = when (aviso.tipo) {
             TipoAviso.RIVAL_JUGANDO -> VerdeDuelo
@@ -218,7 +208,6 @@ private fun Tablero(
                 alTocar = vm::pedirPista
             )
         }
-        // T-74 (RF-29): «Abandonar duelo» pide confirmación (08d) y el rival gana de inmediato.
         OutlinedButton(
             onClick = alAbandonar,
             enabled = !p.terminada,
@@ -229,7 +218,6 @@ private fun Tablero(
     }
 }
 
-/** Marcador VS de la pantalla 08: tiempo que queda y el avance de cada jugador. */
 @Composable
 private fun MarcadorVs(
     dificultad: Int,
@@ -268,7 +256,6 @@ private fun MarcadorVs(
     }
 }
 
-/** Un jugador del marcador: avatar, piezas, barra y, para el rival, los puntos estimados (RF-27). */
 @Composable
 private fun JugadorEnVivo(
     jugador: JugadorEncontrado?,
@@ -296,7 +283,6 @@ private fun JugadorEnVivo(
         if (estimados != null) {
             Text("≈ ${formatoPuntos(estimados)} pts", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
         }
-        // T-40: «Conectado» o «Sin conexión» según la señal de vida.
         val conectado = conexion == Conexion.CONECTADO
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (conectado) VerdeDuelo else RojoDuelo))
@@ -308,7 +294,6 @@ private fun JugadorEnVivo(
     }
 }
 
-/** 1.5 → «1,5» y 1.0 → «1». */
 private fun formatoDecimal(n: Double): String =
     if (n % 1.0 == 0.0) n.toInt().toString() else n.toString().replace('.', ',')
 
@@ -323,7 +308,6 @@ private fun androidx.compose.foundation.layout.RowScope.Dato(valor: String, etiq
     }
 }
 
-/** 27 · VS · Esperando al rival. */
 @Composable
 private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nombreRival: String) {
     val mio = e.miResultado
@@ -350,7 +334,6 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
             Text(e.error, color = RojoDuelo)
             BotonPrincipal("Reintentar", habilitado = true, alPulsar = vm::reintentar)
         } else if (e.fase == FaseDuelo.ENVIANDO) {
-            // T-41: el envío se reintenta solo si falla la conexión.
             Text(
                 if (e.intentoEnvio <= 1) "Enviando tu resultado…" else "Sin conexión · reintentando (${e.intentoEnvio} de 5)…",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -359,11 +342,6 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
     }
 }
 
-/**
- * 09 · VS · Resultado (T-42, RF-30): cabecera con el desenlace, los dos jugadores con sus puntos,
- * la tabla «Así se calcularon los puntos», el estado de la validación (T-41: 09, 09c, 09e) o del
- * abandono (09d), los trofeos y los botones «↻ Pedir revancha» e «Inicio».
- */
 @Composable
 private fun Final(
     vm: PartidaDueloViewModel,
@@ -391,7 +369,6 @@ private fun Final(
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Cabecera · Resultado VS
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colorCabecera).padding(vertical = 22.dp, horizontal = 16.dp)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -410,7 +387,6 @@ private fun Final(
                 color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium
             )
         }
-        // Jugadores
         val validando = e.validacion == EstadoValidacion.VALIDANDO
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TarjetaResultado(
@@ -425,12 +401,10 @@ private fun Final(
                 if (validando) DesgloseDuelo.SIN_DATO else DesgloseDuelo.total(delRival), gane == false, Modifier.weight(1f)
             )
         }
-        // Tabla · Desglose de puntos
         if (!cancelado) {
             Text("Así se calcularon los puntos", fontWeight = FontWeight.Bold)
             TablaDesglose(DesgloseDuelo.filas(d.dificultad, mio, delRival), nombreRival)
         }
-        // Estado · validación (T-41) o abandono (09d)
         val abandono = TituloResultado.abandono(d, yo, nombreRival)
         if (abandono != null) {
             EstadoResultado("Abandono", abandono, RojoDuelo, cargando = false)
@@ -444,11 +418,13 @@ private fun Final(
             )
         }
         e.error?.let { Text(it, color = RojoDuelo) }
-        BotonPrincipal(
-            if (e.pidiendoRevancha) "Enviando desafío…" else "↻ Pedir revancha",
-            habilitado = !e.pidiendoRevancha && e.validacion != EstadoValidacion.VALIDANDO,
-            alPulsar = vm::pedirRevancha
-        )
+        if (!d.alAzar) {
+            BotonPrincipal(
+                if (e.pidiendoRevancha) "Enviando desafío…" else "↻ Pedir revancha",
+                habilitado = !e.pidiendoRevancha && e.validacion != EstadoValidacion.VALIDANDO,
+                alPulsar = vm::pedirRevancha
+            )
+        }
         OutlinedButton(
             onClick = alInicio,
             shape = RoundedCornerShape(14.dp),
@@ -506,7 +482,6 @@ private fun FilaTabla(criterio: String, regla: String?, mio: String, delRival: S
     }
 }
 
-/** Estado del resultado (T-41): 09e validando, 09 confirmado por los dos teléfonos o 09c sin confirmar. */
 @Composable
 private fun EstadoResultado(validacion: EstadoValidacion) {
     when (validacion) {

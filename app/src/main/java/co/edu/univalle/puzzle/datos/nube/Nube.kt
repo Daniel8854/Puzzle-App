@@ -5,9 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
-// Plan Spark: sin Cloud Storage ni Cloud Functions; las reglas de Firestore validan lo que escribe la app.
 object Nube {
-    // Sin google-services.json Firebase no arranca; las pantallas en línea deben revisar esto.
     fun disponible(context: Context): Boolean = FirebaseApp.getApps(context).isNotEmpty()
 
     val auth: FirebaseAuth get() = FirebaseAuth.getInstance()
@@ -27,8 +25,8 @@ object Nube {
         const val TEMPORADAS = "temporadas"
         const val JUGADORES = "jugadores"
         const val CONTADOS = "contados"
-        /** Avance en vivo de cada jugador del duelo (T-39). */
         const val VIVO = "vivo"
         const val VALIDACIONES = "validaciones"
+        const val BUSQUEDAS = "busquedas"
     }
 }

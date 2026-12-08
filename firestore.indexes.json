@@ -1,6 +1,15 @@
 {
   "indexes": [
     {
+      "collectionGroup": "busquedas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "dificultad", "order": "ASCENDING" },
+        { "fieldPath": "dueloId", "order": "ASCENDING" },
+        { "fieldPath": "creadaEn", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "solicitudes",
       "queryScope": "COLLECTION",
       "fields": [
