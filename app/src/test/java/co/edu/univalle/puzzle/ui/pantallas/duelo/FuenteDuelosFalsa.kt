@@ -6,6 +6,7 @@ import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
+import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,17 @@ class FuenteDuelosFalsa(
     override suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {
         publicados += avance
         if (!sinRed) propios.tryEmit(avance)
+    }
+
+    /** Resultados y validaciones cruzadas (T-41). */
+    val resultadosFlujo = MutableStateFlow<Map<String, ResultadoSubido>>(emptyMap())
+    val validacionesFlujo = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    var fallaValidar = false
+    override fun resultados(dueloId: String): Flow<Map<String, ResultadoSubido>> = resultadosFlujo
+    override fun validaciones(dueloId: String): Flow<Map<String, Boolean>> = validacionesFlujo
+    override suspend fun validar(dueloId: String, valido: Boolean) {
+        if (fallaValidar) error("sin red")
+        validacionesFlujo.value = validacionesFlujo.value + ("ana" to valido)
     }
 
     override suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo?) {

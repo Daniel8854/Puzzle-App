@@ -8,6 +8,7 @@ import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
+import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -37,6 +38,15 @@ interface FuenteDuelos {
 
     /** Publica el avance propio en «duelos/{id}/vivo/{uid}». */
     suspend fun publicarAvance(dueloId: String, avance: AvanceDuelo) {}
+
+    /** Resultados subidos por cada jugador (T-41), ya confirmados por el servidor. */
+    fun resultados(dueloId: String): Flow<Map<String, ResultadoSubido>> = emptyFlow()
+
+    /** Validaciones cruzadas: por cada teléfono que validó, si el resultado del otro cuadró (T-41). */
+    fun validaciones(dueloId: String): Flow<Map<String, Boolean>> = emptyFlow()
+
+    /** Publica mi validación del resultado del rival en «duelos/{id}/validaciones/{uid}». */
+    suspend fun validar(dueloId: String, valido: Boolean) {}
 }
 
 /**
@@ -146,6 +156,38 @@ class RepositorioDuelos(
                 "latido" to FieldValue.serverTimestamp()
             )
         ).await()
+    }
+
+    override fun resultados(dueloId: String): Flow<Map<String, ResultadoSubido>> = callbackFlow {
+        val registro = coleccion.document(dueloId).collection(Colecciones.RESULTADOS)
+            .addSnapshotListener(MetadataChanges.INCLUDE) { c, _ ->
+                if (c == null || c.metadata.hasPendingWrites() || c.metadata.isFromCache) return@addSnapshotListener
+                trySend(c.documents.associate { d ->
+                    d.id to ResultadoSubido(
+                        completada = d.getBoolean("completada") == true,
+                        movimientos = (d.getLong("movimientos") ?: 0).toInt(),
+                        tiempoMs = d.getLong("tiempoMs") ?: 0,
+                        pistas = (d.getLong("pistas") ?: 0).toInt(),
+                        puntos = (d.getLong("puntos") ?: 0).toInt(),
+                        registro = d.getString("registro").orEmpty()
+                    )
+                })
+            }
+        awaitClose { registro.remove() }
+    }
+
+    override fun validaciones(dueloId: String): Flow<Map<String, Boolean>> = callbackFlow {
+        val registro = coleccion.document(dueloId).collection(Colecciones.VALIDACIONES)
+            .addSnapshotListener { c, _ ->
+                trySend(c?.documents.orEmpty().associate { it.id to (it.getBoolean("valido") == true) })
+            }
+        awaitClose { registro.remove() }
+    }
+
+    override suspend fun validar(dueloId: String, valido: Boolean) {
+        val yo = Nube.uid ?: return
+        coleccion.document(dueloId).collection(Colecciones.VALIDACIONES).document(yo)
+            .set(mapOf("valido" to valido, "validadoEn" to FieldValue.serverTimestamp())).await()
     }
 
     companion object {

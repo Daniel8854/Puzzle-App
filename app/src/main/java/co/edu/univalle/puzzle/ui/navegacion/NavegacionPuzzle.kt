@@ -325,7 +325,13 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         composable(Rutas.PARTIDA_DUELO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
             val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
             SeccionProtegida("Duelo VS", crearCuenta, volver) {
-                PantallaPartidaDuelo(dueloId, alSalir = volver)
+                PantallaPartidaDuelo(
+                    dueloId,
+                    alSalir = volver,
+                    alInicio = { nav.irAInicio() },
+                    // T-42: la revancha abre la sala del nuevo desafío.
+                    alRevancha = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } }
+                )
             }
         }
         composable(Rutas.RANKING) {
