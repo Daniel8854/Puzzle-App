@@ -26,6 +26,7 @@ import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.TipoAviso
+import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.OutlinedButton
@@ -339,7 +340,11 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
             Text(e.error, color = RojoDuelo)
             BotonPrincipal("Reintentar", habilitado = true, alPulsar = vm::reintentar)
         } else if (e.fase == FaseDuelo.ENVIANDO) {
-            Text("Enviando tu resultado…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // T-41: el envío se reintenta solo si falla la conexión.
+            Text(
+                if (e.intentoEnvio <= 1) "Enviando tu resultado…" else "Sin conexión · reintentando (${e.intentoEnvio} de 5)…",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -351,6 +356,8 @@ private fun Final(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nombreRival:
     val gane = vm.soyGanador()
     val (titulo, color) = when {
         cancelado -> "Duelo cancelado" to MaterialTheme.colorScheme.onSurfaceVariant
+        e.validacion == EstadoValidacion.VALIDANDO -> "Validando resultado…" to MaterialTheme.colorScheme.onSurfaceVariant
+        e.validacion == EstadoValidacion.SIN_CONFIRMAR -> "Resultado sin confirmar" to NaranjaDuelo
         gane == true -> "¡Ganaste!" to VerdeDuelo
         gane == false -> "Ganó $nombreRival" to RojoDuelo
         else -> "Empate" to NaranjaDuelo
@@ -372,7 +379,31 @@ private fun Final(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nombreRival:
         } else {
             Text("Sin ganador ni trofeos.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        EstadoResultado(e.validacion)
         BotonPrincipal("Volver a Mis duelos", habilitado = true, alPulsar = alSalir)
+    }
+}
+
+/** Estado del resultado (T-41): 09e validando, 09 confirmado por los dos teléfonos o 09c sin confirmar. */
+@Composable
+private fun EstadoResultado(validacion: EstadoValidacion) {
+    val (etiqueta, texto, color) = when (validacion) {
+        EstadoValidacion.VALIDANDO -> Triple("Validando", "Comprobando los movimientos de ambos", NaranjaDuelo)
+        EstadoValidacion.CONFIRMADO -> Triple("✓ Confirmado", "Validado por ambos teléfonos", VerdeDuelo)
+        EstadoValidacion.SIN_CONFIRMAR -> Triple("Sin confirmar", "Falta la validación del rival", RojoDuelo)
+        EstadoValidacion.NO_APLICA -> return
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.12f)).padding(14.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (validacion == EstadoValidacion.VALIDANDO) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = color, strokeWidth = 2.dp)
+        }
+        Text(etiqueta, color = color, fontWeight = FontWeight.Bold)
+        Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

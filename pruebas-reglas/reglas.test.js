@@ -521,6 +521,25 @@ test('quien ya pasó 20 s sin señal no puede volver a publicar', async () => {
   await assertSucceeds(publicar(bob(), 'bob', avance()));
 });
 
+// ---------- Validación cruzada (T-41) ----------
+
+const validar = (db, uid, valido = true, cambios = {}) =>
+  setDoc(doc(db, `duelos/d1/validaciones/${uid}`), { valido, validadoEn: serverTimestamp(), ...cambios });
+
+test('cada teléfono publica su validación una sola vez cuando el duelo terminó', async () => {
+  await dueloEnCurso();
+  await assertFails(validar(alicia(), 'alicia'));
+  await dueloAntiguo('finalizado', 1000);
+  await assertFails(validar(alicia(), 'bob'));
+  await assertFails(validar(carlos(), 'carlos'));
+  await assertFails(validar(alicia(), 'alicia', 'sí'));
+  await assertFails(validar(alicia(), 'alicia', true, { puntos: 2000 }));
+  await assertSucceeds(validar(alicia(), 'alicia', false));
+  await assertFails(validar(alicia(), 'alicia', true));
+  await assertSucceeds(getDoc(doc(bob(), 'duelos/d1/validaciones/alicia')));
+  await assertFails(getDoc(doc(carlos(), 'duelos/d1/validaciones/alicia')));
+});
+
 // ---------- Puntos y trofeos por temporada (T-83) ----------
 
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });

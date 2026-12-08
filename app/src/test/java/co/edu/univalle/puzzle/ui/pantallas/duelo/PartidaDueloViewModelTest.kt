@@ -5,6 +5,9 @@ import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.dominio.duelo.ActividadRival
 import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
+import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
@@ -226,6 +229,67 @@ class PartidaDueloViewModelTest {
         fuente.sinRed = true
         segundos(25)
         assertTrue("senal" !in cierre.hechos)
+    }
+
+    // ---------- T-41: envío con reintentos y validación cruzada ----------
+
+    @Test
+    fun `si falla el envio se reintenta solo y llega en el tercer intento`() = runTest(despachador) {
+        val cierre = CierreFalso(falla = true)
+        val vm = PartidaDueloViewModel("d1", FuenteDuelosFalsa(duelos = listOf(enCurso)), catalogo, cierre, { ahora }, pulsos)
+        advanceUntilIdle()
+        vm.terminar(completado)
+        runCurrent()
+        assertEquals(2, vm.estado.value.intentoEnvio)
+        advanceTimeBy(1_500)
+        assertEquals(3, vm.estado.value.intentoEnvio)
+        cierre.falla = false
+        advanceUntilIdle()
+        assertEquals(FaseDuelo.ESPERANDO_RIVAL, vm.estado.value.fase)
+        assertNull(vm.estado.value.error)
+    }
+
+    @Test
+    fun `al terminar valida el resultado del rival y se confirma con las dos validaciones`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana"))
+        advanceUntilIdle()
+        assertEquals(EstadoValidacion.VALIDANDO, vm.estado.value.validacion)
+        // El rival no subió resultado: no hay nada que contradecir.
+        fuente.resultadosFlujo.value = mapOf()
+        advanceUntilIdle()
+        assertEquals(mapOf("ana" to true), fuente.validacionesFlujo.value)
+        assertEquals(EstadoValidacion.VALIDANDO, vm.estado.value.validacion)
+        fuente.validacionesFlujo.value = fuente.validacionesFlujo.value + ("luis" to true)
+        advanceUntilIdle()
+        assertEquals(EstadoValidacion.CONFIRMADO, vm.estado.value.validacion)
+    }
+
+    @Test
+    fun `si la validacion del rival no llega en 15 s queda sin confirmar`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana"))
+        advanceUntilIdle()
+        segundos(14)
+        assertEquals(EstadoValidacion.VALIDANDO, vm.estado.value.validacion)
+        segundos(1)
+        assertEquals(EstadoValidacion.SIN_CONFIRMAR, vm.estado.value.validacion)
+    }
+
+    @Test
+    fun `un abandono no se valida`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos)
+        advanceUntilIdle()
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.ABANDONO, ganador = "ana"))
+        fuente.resultadosFlujo.value = mapOf()
+        advanceUntilIdle()
+        assertEquals(EstadoValidacion.NO_APLICA, vm.estado.value.validacion)
+        assertTrue(fuente.validacionesFlujo.value.isEmpty())
     }
 
     @Test

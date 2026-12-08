@@ -29,5 +29,6 @@ object Nube {
         const val CONTADOS = "contados"
         /** Avance en vivo de cada jugador del duelo (T-39). */
         const val VIVO = "vivo"
+        const val VALIDACIONES = "validaciones"
     }
 }

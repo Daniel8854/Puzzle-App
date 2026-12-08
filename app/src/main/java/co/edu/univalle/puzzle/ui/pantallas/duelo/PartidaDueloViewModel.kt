@@ -15,6 +15,9 @@ import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.EstadoSenal
 import co.edu.univalle.puzzle.dominio.duelo.SenalDeVida
+import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
+import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
+import co.edu.univalle.puzzle.dominio.duelo.ValidacionCruzada
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
@@ -68,6 +71,11 @@ data class EstadoPartidaDuelo(
     /** Señal de vida (T-40, RNF-12): la del rival y la propia, que confirma el servidor. */
     val senalRival: EstadoSenal = EstadoSenal(Conexion.CONECTADO),
     val senalPropia: EstadoSenal = EstadoSenal(Conexion.CONECTADO),
+    /** Intento de envío del resultado en curso (T-41): 1 es el primero, después vienen los reintentos. */
+    val intentoEnvio: Int = 0,
+    /** Resultados subidos por los dos y estado de la validación cruzada (T-41, pantallas 09, 09c y 09e). */
+    val resultados: Map<String, ResultadoSubido> = emptyMap(),
+    val validacion: EstadoValidacion = EstadoValidacion.VALIDANDO,
     val error: String? = null
 )
 
@@ -97,6 +105,10 @@ class PartidaDueloViewModel(
     private var ultimoEnvioMs = 0L
     private var latiendo = false
     private var enPrimerPlano = true
+    /** Validación cruzada (T-41): cuándo terminó el duelo, lo que validó cada teléfono y si ya validé. */
+    private var terminadoEnMs: Long? = null
+    private var validaciones: Map<String, Boolean> = emptyMap()
+    private var yaValide = false
     /** Última vez que el servidor confirmó mi señal: si pasan 5 s estoy sin conexión (08c). */
     private var yoVistoEnMs = 0L
 
@@ -117,6 +129,7 @@ class PartidaDueloViewModel(
                     val fase = if (d.estado == EstadoDuelo.FINALIZADO || d.estado == EstadoDuelo.CANCELADO) FaseDuelo.TERMINADO else e.fase
                     e.copy(duelo = d, fase = fase)
                 }
+                if (d.estado.esFinal && terminadoEnMs == null) iniciarValidacion(d)
             }
         }
         viewModelScope.launch { pulsos.collect { revisarLimite() } }
@@ -164,9 +177,16 @@ class PartidaDueloViewModel(
         val d = _estado.value.duelo ?: return
         val uid = yo ?: return
         val puntos = if (resultado.fin == FinPartida.COMPLETADA) Puntaje.de(d.dificultad, resultado) else 0
-        _estado.update { it.copy(fase = FaseDuelo.ENVIANDO, miResultado = resultado, misPuntos = puntos, error = null) }
+        _estado.update { it.copy(fase = FaseDuelo.ENVIANDO, miResultado = resultado, misPuntos = puntos, error = null, intentoEnvio = 1) }
         viewModelScope.launch {
-            val ok = runCatching { cierre.terminar(d, uid, resultado) }.isSuccess
+            // T-41: si falla la red se reintenta solo, esperando 1, 2, 4 y 8 s; después se ofrece «Reintentar».
+            var ok = runCatching { cierre.terminar(d, uid, resultado) }.isSuccess
+            for ((n, espera) in ValidacionCruzada.ESPERAS_REINTENTO.withIndex()) {
+                if (ok || _estado.value.fase == FaseDuelo.TERMINADO) break
+                _estado.update { it.copy(intentoEnvio = n + 2) }
+                delay(espera)
+                ok = runCatching { cierre.terminar(d, uid, resultado) }.isSuccess
+            }
             _estado.update {
                 when {
                     it.fase == FaseDuelo.TERMINADO -> it
@@ -190,10 +210,52 @@ class PartidaDueloViewModel(
         }
     }
 
+    /**
+     * Validación cruzada (T-41): al terminar, este teléfono reproduce el resultado del rival y publica
+     * si cuadra; el resultado queda confirmado cuando los dos teléfonos lo validaron.
+     */
+    private fun iniciarValidacion(d: Duelo) {
+        terminadoEnMs = reloj()
+        recalcularValidacion()
+        if (ValidacionCruzada.estado(d, emptyMap(), false) == EstadoValidacion.NO_APLICA) return
+        val rivalUid = if (d.retador == yo) d.retado else d.retador
+        viewModelScope.launch {
+            fuente.resultados(id).collect { r ->
+                _estado.update { it.copy(resultados = r) }
+                if (yaValide) return@collect
+                yaValide = true
+                val valido = ValidacionCruzada.valida(d, r[rivalUid])
+                var ok = runCatching { fuente.validar(id, valido) }.isSuccess
+                for (espera in ValidacionCruzada.ESPERAS_REINTENTO) {
+                    if (ok) break
+                    delay(espera)
+                    ok = runCatching { fuente.validar(id, valido) }.isSuccess
+                }
+            }
+        }
+        viewModelScope.launch {
+            fuente.validaciones(id).collect {
+                validaciones = it
+                recalcularValidacion()
+            }
+        }
+    }
+
+    private fun recalcularValidacion() {
+        val d = _estado.value.duelo ?: return
+        val desde = terminadoEnMs ?: return
+        val vencida = reloj() - desde >= ValidacionCruzada.ESPERA_MS
+        _estado.update { it.copy(validacion = ValidacionCruzada.estado(d, validaciones, vencida)) }
+    }
+
     /** Si el rival no sube su resultado antes del límite, cualquiera cierra el duelo (T-80). */
     private fun revisarLimite() {
         val e = _estado.value
         val d = e.duelo ?: return
+        if (e.fase == FaseDuelo.TERMINADO) {
+            recalcularValidacion()
+            return
+        }
         val restante = (empezoEnMs + e.limiteMs - reloj()).coerceAtLeast(0)
         _estado.update {
             it.copy(

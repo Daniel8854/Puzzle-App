@@ -286,6 +286,22 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Validación cruzada (T-41, RNF-16): cuando el duelo terminó, cada teléfono reproduce el
+      // resultado del rival y publica una sola vez si cuadró. Solo los dos jugadores la leen.
+      match /validaciones/{jugador} {
+        function delDuelo() { return get(docEn('duelos/' + duelo)).data; }
+        allow read: if conSesion()
+          && (delDuelo().retador == request.auth.uid || delDuelo().retado == request.auth.uid);
+        allow create: if conSesion() && jugador == request.auth.uid
+          && (delDuelo().retador == jugador || delDuelo().retado == jugador)
+          && delDuelo().estado == 'finalizado'
+          && request.resource.data.keys().hasOnly(['valido', 'validadoEn'])
+          && request.resource.data.keys().hasAll(['valido', 'validadoEn'])
+          && request.resource.data.valido is bool
+          && request.resource.data.validadoEn == request.time;
+        allow update, delete: if false;
+      }
+
       // Resultado de cada jugador: se valida como una partida (T-79) con la dificultad del duelo.
       match /resultados/{jugador} {
         function elDuelo() { return get(docEn('duelos/' + duelo)).data; }
