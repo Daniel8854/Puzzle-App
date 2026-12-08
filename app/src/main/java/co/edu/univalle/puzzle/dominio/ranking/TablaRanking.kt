@@ -2,7 +2,8 @@ package co.edu.univalle.puzzle.dominio.ranking
 
 enum class PestanaRanking(val titulo: String, val porTrofeos: Boolean, val unidad: String) {
     GLOBAL("Global", false, "pts"),
-    AMIGOS("Amigos", false, "pts")
+    AMIGOS("Amigos", false, "pts"),
+    DUELOS("Duelos VS", true, "trofeos")
 }
 
 data class FilaVista(val puesto: Int, val uid: String, val nombre: String, val avatar: Int, val total: Int)

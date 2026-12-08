@@ -89,6 +89,20 @@ open class RankingViewModelTest {
     }
 
     @Test
+    fun `duelos vs ordena por trofeos y con el mismo total queda quien llego primero`() = runTest(despachador) {
+        val nube = nube().apply { trofeos["2026-12"] = mutableMapOf("ana" to 60, "luis" to 90, "sofia" to 60) }
+        val vm = RankingViewModel(nube) { ahora }
+        advanceUntilIdle()
+        vm.elegirPestana(PestanaRanking.DUELOS)
+        advanceUntilIdle()
+        val e = vm.estado.value
+        assertEquals(listOf("luis", "ana", "sofia"), e.filas.map { it.uid })
+        assertEquals(listOf(90, 60, 60), e.filas.map { it.total })
+        assertEquals("2026-12:trofeos", nube.pedidas.last())
+        assertEquals("trofeos", e.pestana.unidad)
+    }
+
+    @Test
     fun `sin red se avisa y se puede reintentar`() = runTest(despachador) {
         val nube = nube().apply { falla = true }
         val vm = RankingViewModel(nube) { ahora }

@@ -106,8 +106,11 @@ fun ContenidoRanking(
                 }
                 e.filas.isEmpty() -> item {
                     Text(
-                        if (e.pestana == PestanaRanking.AMIGOS) "Tú y tus amigos aún no suman en esta temporada."
-                        else "Nadie suma todavía en esta temporada.",
+                        when (e.pestana) {
+                            PestanaRanking.AMIGOS -> "Tú y tus amigos aún no suman en esta temporada."
+                            PestanaRanking.DUELOS -> "Nadie ha ganado trofeos en esta temporada. ¡Gana un duelo y estrena el podio!"
+                            else -> "Nadie suma todavía en esta temporada."
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
