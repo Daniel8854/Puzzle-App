@@ -44,6 +44,7 @@ import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaAgregarAmigo
 import co.edu.univalle.puzzle.ui.pantallas.duelo.AvisoDesafio
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaCrearDesafio
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaBuscarRival
+import co.edu.univalle.puzzle.ui.pantallas.ranking.PantallaRanking
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaDesafioRecibido
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaMisDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaPartidaDuelo
@@ -325,7 +326,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
         composable(Rutas.RANKING) {
             SeccionProtegida("Ranking", crearCuenta, volver) {
-                PantallaEnConstruccion("Ranking", volver)
+                PantallaRanking(alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) })
             }
         }
         composable(Rutas.PERFIL) { PantallaEnConstruccion("Perfil", volver) }
