@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,10 @@ import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 private val Naranja = Color(0xFFF2A93B)
 private val Verde = Color(0xFF3CC29A)
 
+/**
+ * Pantalla 03 · Inicio (T-30). Clásico y Contrarreloj empiezan de una vez con la dificultad elegida
+ * y una imagen automática; «Ver todos» abre la pantalla de modos para elegir la imagen a mano.
+ */
 @Composable
 fun PantallaInicio(
     alNavegar: (String) -> Unit,
@@ -60,6 +65,8 @@ fun PantallaInicio(
     vm: InicioViewModel = viewModel(factory = InicioViewModel.fabrica(LocalContext.current))
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
+    // T-66 (RNF-04): marca el fin del arranque (splash → Inicio). Se lee en Logcat como «Fully drawn».
+    ReportDrawn()
     LaunchedEffect(estado.jugada) {
         estado.jugada?.let {
             vm.navegacionHecha()
@@ -125,6 +132,7 @@ private fun ContenidoInicio(
                 Dato("—", "Ranking")
             }
 
+            // Accesos que en el Figma están en Perfil (llega en el Sprint 3).
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Acceso("⚔ Duelo VS") { alNavegar(Rutas.DUELO) }
                 Acceso("Amigos") { alNavegar(Rutas.AMIGOS) }
@@ -134,6 +142,7 @@ private fun ContenidoInicio(
     }
 }
 
+/** «Continuar partida» (T-26): la partida que quedó guardada al salir. */
 @Composable
 private fun TarjetaContinuar(p: PartidaEnCurso, alTocar: () -> Unit) {
     val modo = ModoJuego.desde(p.modo)
@@ -235,6 +244,7 @@ private fun Acceso(texto: String, alTocar: () -> Unit) {
     ) { Text(texto, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
 }
 
+/** Barra inferior del Figma: Inicio, Ranking, Mis fotos y Perfil. */
 @Composable
 fun BarraInferior(actual: String, alNavegar: (String) -> Unit) {
     val pestanas = listOf(
