@@ -108,7 +108,7 @@ fun PantallaPartidaDuelo(
                 TextButton(onClick = {
                     confirmarAbandono = false
                     vm.abandonar()
-                }) { Text("Abandonar duelo", color = RojoDuelo) }
+                }) { Text("Abandonar duelo", color = RojoTexto) }
             },
             dismissButton = { TextButton(onClick = { confirmarAbandono = false }) { Text("Seguir jugando") } }
         )
@@ -226,7 +226,7 @@ private fun Tablero(
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, RojoDuelo),
             modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text("Abandonar duelo", color = RojoDuelo, fontWeight = FontWeight.SemiBold) }
+        ) { Text("Abandonar duelo", color = RojoTexto, fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -337,9 +337,9 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
         FilaJugador(
             null, "Tú",
             if (mio?.fin == FinPartida.COMPLETADA) "Completado · ${formatoPuntos(e.misPuntos)} pts" else "Sin completar · 0 pts",
-            "Terminado", VerdeDuelo
+            "Terminado", VerdeTexto
         )
-        FilaJugador(e.rival, e.rival?.nombre ?: "Rival", "Jugando…", "Jugando", NaranjaDuelo)
+        FilaJugador(e.rival, e.rival?.nombre ?: "Rival", "Jugando…", "Jugando", NaranjaTexto)
         TarjetaDuelo {
             Text("$nombreRival aún puede superarte", fontWeight = FontWeight.Bold)
             Text(
@@ -348,7 +348,7 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
             )
         }
         if (e.error != null) {
-            Text(e.error, color = RojoDuelo)
+            Text(e.error, color = RojoTexto)
             BotonPrincipal("Reintentar", habilitado = true, alPulsar = vm::reintentar)
         } else if (e.fase == FaseDuelo.ENVIANDO) {
             // T-41: el envío se reintenta solo si falla la conexión.
@@ -382,10 +382,10 @@ private fun Final(
     val delRival = e.delRival(yo)
     val colorCabecera = when {
         cancelado || e.validacion == EstadoValidacion.VALIDANDO -> MaterialTheme.colorScheme.onSurfaceVariant
-        e.validacion == EstadoValidacion.SIN_CONFIRMAR -> NaranjaDuelo
-        gane == true -> VerdeDuelo
-        gane == false -> RojoDuelo
-        else -> NaranjaDuelo
+        e.validacion == EstadoValidacion.SIN_CONFIRMAR -> NaranjaTexto
+        gane == true -> VerdeTexto
+        gane == false -> RojoTexto
+        else -> NaranjaTexto
     }
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
@@ -434,7 +434,7 @@ private fun Final(
         // Estado · validación (T-41) o abandono (09d)
         val abandono = TituloResultado.abandono(d, yo, nombreRival)
         if (abandono != null) {
-            EstadoResultado("Abandono", abandono, RojoDuelo, cargando = false)
+            EstadoResultado("Abandono", abandono, RojoTexto, cargando = false)
         } else {
             EstadoResultado(e.validacion)
         }
@@ -446,7 +446,7 @@ private fun Final(
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold
             )
         }
-        e.error?.let { Text(it, color = RojoDuelo) }
+        e.error?.let { Text(it, color = RojoTexto) }
         // La revancha es para amigos (RF-31); contra un rival al azar se busca otro (T-44).
         if (!d.alAzar) {
             BotonPrincipal(
@@ -479,7 +479,7 @@ private fun TarjetaResultado(
     ) {
         AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 44.dp)
         Text(nombre, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) VerdeDuelo else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) VerdeTexto else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(puntos, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("puntos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -516,9 +516,9 @@ private fun FilaTabla(criterio: String, regla: String?, mio: String, delRival: S
 @Composable
 private fun EstadoResultado(validacion: EstadoValidacion) {
     when (validacion) {
-        EstadoValidacion.VALIDANDO -> EstadoResultado("Validando", "Comprobando los movimientos de ambos", NaranjaDuelo, cargando = true)
-        EstadoValidacion.CONFIRMADO -> EstadoResultado("✓ Confirmado", "Validado por ambos teléfonos", VerdeDuelo, cargando = false)
-        EstadoValidacion.SIN_CONFIRMAR -> EstadoResultado("Sin confirmar", "Falta la validación del rival", RojoDuelo, cargando = false)
+        EstadoValidacion.VALIDANDO -> EstadoResultado("Validando", "Comprobando los movimientos de ambos", NaranjaTexto, cargando = true)
+        EstadoValidacion.CONFIRMADO -> EstadoResultado("✓ Confirmado", "Validado por ambos teléfonos", VerdeTexto, cargando = false)
+        EstadoValidacion.SIN_CONFIRMAR -> EstadoResultado("Sin confirmar", "Falta la validación del rival", RojoTexto, cargando = false)
         EstadoValidacion.NO_APLICA -> Unit
     }
 }

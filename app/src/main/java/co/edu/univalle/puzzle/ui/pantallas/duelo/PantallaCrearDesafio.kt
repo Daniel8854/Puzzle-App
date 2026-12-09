@@ -119,7 +119,7 @@ private fun ConAmigos(e: EstadoCrearDesafio, amigos: List<JugadorEncontrado>, vm
     if (e.activo != null) {
         Text(
             "Ya tienes un duelo en curso. Termínalo para retar a alguien más.",
-            color = RojoDuelo, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            color = RojoTexto, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
     }

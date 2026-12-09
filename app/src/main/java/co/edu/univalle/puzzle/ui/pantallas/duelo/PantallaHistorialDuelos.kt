@@ -74,9 +74,9 @@ private fun FilaHistorialDuelo(f: FilaHistorial, e: EstadoHistorial, ahoraMs: Lo
     val rival = e.jugadores[f.rivalUid]
     val nombre = rival?.nombre ?: "Jugador"
     val color = when (f.resultado) {
-        ResultadoHistorial.VICTORIA -> VerdeDuelo
-        ResultadoHistorial.EMPATE -> NaranjaDuelo
-        ResultadoHistorial.DERROTA -> RojoDuelo
+        ResultadoHistorial.VICTORIA -> VerdeTexto
+        ResultadoHistorial.EMPATE -> NaranjaTexto
+        ResultadoHistorial.DERROTA -> RojoTexto
         ResultadoHistorial.CANCELADO -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val detalle = HistorialDuelos.detalle(f, ahoraMs)

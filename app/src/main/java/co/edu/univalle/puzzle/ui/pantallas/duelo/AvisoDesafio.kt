@@ -40,6 +40,6 @@ fun AvisoDesafio(alVer: (dueloId: String) -> Unit, modifier: Modifier = Modifier
             "⚔ $nombre te retó · ${d.dificultad}×${d.dificultad} · Expira en ${Desafios.formatoRestante(Desafios.restanteMs(d, e.ahoraMs))}",
             color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = { alVer(d.id) }) { Text("Ver", color = NaranjaDuelo, fontWeight = FontWeight.Bold) }
+        TextButton(onClick = { alVer(d.id) }) { Text("Ver", color = NaranjaTexto, fontWeight = FontWeight.Bold) }
     }
 }

@@ -87,12 +87,12 @@ fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit, alEmpezar: (dueloId:
         }
         val nombre = e.rival?.nombre?.substringBefore(' ')?.ifBlank { null } ?: "tu rival"
         val esperando = duelo.estado == EstadoDuelo.ESPERANDO
-        Jugador(null, "Tú", "Conectado", "Listo ✓", VerdeDuelo)
+        Jugador(null, "Tú", "Conectado", "Listo ✓", VerdeTexto)
         Jugador(
             e.rival, e.rival?.nombre ?: "Rival",
             if (esperando) "Invitación enviada…" else "Conectado",
             if (esperando) "Esperando" else "Listo ✓",
-            if (esperando) NaranjaDuelo else VerdeDuelo
+            if (esperando) NaranjaTexto else VerdeTexto
         )
         if (esperando && e.soyRetador) {
             TarjetaDuelo {
@@ -137,13 +137,13 @@ private fun CuentaRegresiva(rival: JugadorEncontrado?, dificultad: Int, empiezaE
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AvatarDuelo(JugadorEncontrado("", "Tú", 0), 56.dp)
                 Text("Tú", color = Color.White)
-                Text("Listo ✓", color = VerdeDuelo, style = MaterialTheme.typography.labelSmall)
+                Text("Listo ✓", color = VerdeTexto, style = MaterialTheme.typography.labelSmall)
             }
             Text("VS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AvatarDuelo(rival, 56.dp)
                 Text(rival?.nombre?.substringBefore(' ') ?: "Rival", color = Color.White)
-                Text("Listo ✓", color = VerdeDuelo, style = MaterialTheme.typography.labelSmall)
+                Text("Listo ✓", color = VerdeTexto, style = MaterialTheme.typography.labelSmall)
             }
         }
         Text("$segundos", color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)

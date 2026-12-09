@@ -42,6 +42,10 @@ import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
 import co.edu.univalle.puzzle.ui.pantallas.amigos.TituloSeccion
 
+/**
+ * Pantalla 17 · VS · Mis duelos (T-37, RF-24): desafíos recibidos con «Aceptar», los enviados que
+ * esperan respuesta y el historial. Tocar un recibido abre su detalle (15).
+ */
 @Composable
 fun PantallaMisDuelos(
     alNuevoDuelo: () -> Unit,
@@ -104,7 +108,7 @@ fun PantallaMisDuelos(
                     extra = if (esperando) "Expira en ${Desafios.formatoRestante(Desafios.restanteMs(d, e.ahoraMs))}" else null,
                     alTocar = { if (esperando) alAbrirSala(d.id) }
                 ) {
-                    if (!esperando) Text("Rechazado", color = RojoDuelo, fontWeight = FontWeight.Bold)
+                    if (!esperando) Text("Rechazado", color = RojoTexto, fontWeight = FontWeight.Bold)
                 }
             }
             TarjetaDuelo {
@@ -118,9 +122,9 @@ fun PantallaMisDuelos(
             if (e.lista.historial.isEmpty()) Vacio("Aún no has terminado ningún duelo.")
             e.lista.historial.forEach { d ->
                 val (texto, color) = when (d.ganador) {
-                    e.miUid -> "Ganaste" to VerdeDuelo
-                    ReglasDuelo.EMPATE -> "Empate" to NaranjaDuelo
-                    else -> "Perdiste" to RojoDuelo
+                    e.miUid -> "Ganaste" to VerdeTexto
+                    ReglasDuelo.EMPATE -> "Empate" to NaranjaTexto
+                    else -> "Perdiste" to RojoTexto
                 }
                 FilaDuelo(d, e, detalle = "${d.dificultad}×${d.dificultad} · ${Desafios.etiqueta(d.dificultad)}", extra = null, alTocar = {}) {
                     Text(texto, color = color, fontWeight = FontWeight.Bold)
@@ -128,6 +132,7 @@ fun PantallaMisDuelos(
             }
         }
         BotonPrincipal("⚔ Nuevo duelo", habilitado = true, alPulsar = alNuevoDuelo)
+        // T-44 (RF-32): duelo contra un jugador al azar de la misma dificultad.
         OutlinedButton(
             onClick = alRivalAlAzar,
             shape = RoundedCornerShape(14.dp),
@@ -161,7 +166,7 @@ private fun FilaDuelo(
         Column(Modifier.weight(1f)) {
             Text(rival?.nombre ?: "Jugador", fontWeight = FontWeight.SemiBold)
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            extra?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = NaranjaDuelo) }
+            extra?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = NaranjaTexto) }
         }
         accion()
     }
