@@ -85,6 +85,19 @@ interface ImagenDescargadaDao {
 }
 
 @Dao
+interface LogroDao {
+    /** -1 si ya lo tenía. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertar(logro: LogroObtenido): Long
+
+    @Query("SELECT * FROM logros WHERE cuentaId = :cuentaId ORDER BY obtenidoEnMs")
+    fun deCuenta(cuentaId: String): Flow<List<LogroObtenido>>
+
+    @Query("DELETE FROM logros WHERE cuentaId = :cuentaId")
+    suspend fun borrarDeCuenta(cuentaId: String)
+}
+
+@Dao
 interface FotoPropiaDao {
     @Insert
     suspend fun insertar(foto: FotoPropia): Long

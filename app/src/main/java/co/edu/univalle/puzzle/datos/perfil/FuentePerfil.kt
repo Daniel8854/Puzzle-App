@@ -8,6 +8,8 @@ import co.edu.univalle.puzzle.dominio.perfil.PerfilNube
 import co.edu.univalle.puzzle.dominio.perfil.Trofeos
 import com.google.firebase.firestore.AggregateSource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import co.edu.univalle.puzzle.datos.logros.RepositorioLogros
 import kotlinx.coroutines.tasks.await
 
 /** Datos de la pantalla 12 · Perfil (T-57): progreso del teléfono y perfil, duelos y trofeos de la nube. */
@@ -21,11 +23,15 @@ interface FuentePerfil {
     /** Duelos ganados como retador o como retado. */
     suspend fun victorias(): Int
     suspend fun trofeos(temporada: String): Trofeos
+    /** Ids de los logros obtenidos (T-59). */
+    fun logros(): Flow<Set<String>> = flowOf(emptySet())
 }
 
 fun fuentePerfil(context: Context): FuentePerfil {
     val progreso = RepositorioProgreso(context.applicationContext)
+    val repositorioLogros = RepositorioLogros(context.applicationContext)
     return object : FuentePerfil {
+        override fun logros() = repositorioLogros.obtenidos()
         private val db get() = Nube.firestore
 
         override fun miUid() = Nube.uid

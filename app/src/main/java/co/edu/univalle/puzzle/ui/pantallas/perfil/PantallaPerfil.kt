@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.dominio.perfil.TextosPerfil
+import co.edu.univalle.puzzle.dominio.perfil.Logro
+import co.edu.univalle.puzzle.ui.pantallas.duelo.UltimosDuelos
 import co.edu.univalle.puzzle.dominio.ranking.TablaRanking
 import co.edu.univalle.puzzle.ui.navegacion.Rutas
 import co.edu.univalle.puzzle.ui.pantallas.BarraInferior
@@ -113,6 +115,11 @@ fun PantallaPerfil(alNavegar: (String) -> Unit, alEditar: () -> Unit = {}) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (n in 3..5) Dato(e.records[n]?.let(TablaRanking::miles) ?: "—", "$n×$n")
             }
+            // Últimos duelos · Historial VS (T-60, RF-47): los 3 más recientes; «Ver todos» abre los 20.
+            UltimosDuelos(limite = 3, alVerTodos = { alNavegar(Rutas.HISTORIAL_DUELOS) })
+            // Logros (T-59, RF-46): todos, los bloqueados atenuados con su condición.
+            Text("Logros · ${e.logros.size} de ${Logro.entries.size}", fontWeight = FontWeight.Bold)
+            Logro.entries.forEach { FilaLogro(it, it.id in e.logros) }
             // Acciones · Perfil
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(

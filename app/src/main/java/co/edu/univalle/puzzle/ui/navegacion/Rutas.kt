@@ -42,6 +42,7 @@ object Rutas {
     const val RANKING = "ranking"
     const val PERFIL = "perfil"
     const val EDITAR_PERFIL = "editar_perfil"
+    const val HISTORIAL_DUELOS = "historial_duelos"
     const val CONFIGURACION = "configuracion"
     const val ELIMINAR_CUENTA = "eliminar_cuenta"
 

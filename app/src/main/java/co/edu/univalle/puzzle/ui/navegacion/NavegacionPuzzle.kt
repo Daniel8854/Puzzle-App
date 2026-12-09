@@ -47,6 +47,7 @@ import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaBuscarRival
 import co.edu.univalle.puzzle.ui.pantallas.ranking.PantallaRanking
 import co.edu.univalle.puzzle.ui.pantallas.perfil.PantallaPerfil
 import co.edu.univalle.puzzle.ui.pantallas.perfil.PantallaEditarPerfil
+import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaHistorialDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaDesafioRecibido
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaMisDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaPartidaDuelo
@@ -361,6 +362,12 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) },
                     alEditar = { nav.navigate(Rutas.EDITAR_PERFIL) }
                 )
+            }
+        }
+        // T-60: los últimos 20 duelos.
+        composable(Rutas.HISTORIAL_DUELOS) {
+            SeccionProtegida("Duelos", crearCuenta, volver) {
+                PantallaHistorialDuelos(alVolver = volver)
             }
         }
         // T-58: editar nombre y avatar.

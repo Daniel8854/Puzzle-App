@@ -98,6 +98,7 @@ class BorradoCuentaFirebase(context: Context) : CuentaParaBorrar {
         val bd = BaseDatosPuzzle.obtener(app)
         RepositorioFotos(app).borrarTodas(uid)
         bd.resultados().borrarDeCuenta(uid)
+        bd.logros().borrarDeCuenta(uid)
         bd.partidas().borrar(uid)
         RepositorioPreferencias(app).borrarCuenta(uid)
     }

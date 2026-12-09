@@ -18,6 +18,10 @@ import co.edu.univalle.puzzle.dominio.duelo.SenalDeVida
 import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
 import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
 import co.edu.univalle.puzzle.dominio.duelo.ValidacionCruzada
+import co.edu.univalle.puzzle.dominio.perfil.Logro
+import co.edu.univalle.puzzle.dominio.perfil.ReglasLogros
+import co.edu.univalle.puzzle.datos.logros.RepositorioLogros
+import co.edu.univalle.puzzle.datos.perfil.fuentePerfil
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
@@ -78,6 +82,8 @@ data class EstadoPartidaDuelo(
     /** Resultados subidos por los dos y estado de la validación cruzada (T-41, pantallas 09, 09c y 09e). */
     val resultados: Map<String, ResultadoSubido> = emptyMap(),
     val validacion: EstadoValidacion = EstadoValidacion.VALIDANDO,
+    /** Logros desbloqueados con este duelo (T-59, RF-46). */
+    val logrosNuevos: List<Logro> = emptyList(),
     /** Revancha (T-42): el nuevo desafío creado con el mismo rival y la misma dificultad. */
     val revanchaId: String? = null,
     val pidiendoRevancha: Boolean = false,
@@ -105,7 +111,9 @@ class PartidaDueloViewModel(
     private val catalogo: CatalogoJuego,
     private val cierre: CierreDeDuelo,
     private val reloj: () -> Long = System::currentTimeMillis,
-    pulsos: Flow<Unit> = cadaSegundo()
+    pulsos: Flow<Unit> = cadaSegundo(),
+    /** T-59: otorga los logros de duelo al ganar; devuelve los nuevos. */
+    private val logros: suspend () -> List<Logro> = { emptyList() }
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoPartidaDuelo())
     val estado: StateFlow<EstadoPartidaDuelo> = _estado.asStateFlow()
@@ -144,7 +152,16 @@ class PartidaDueloViewModel(
                     val fase = if (d.estado == EstadoDuelo.FINALIZADO || d.estado == EstadoDuelo.CANCELADO) FaseDuelo.TERMINADO else e.fase
                     e.copy(duelo = d, fase = fase)
                 }
-                if (d.estado.esFinal && terminadoEnMs == null) iniciarValidacion(d)
+                if (d.estado.esFinal && terminadoEnMs == null) {
+                    iniciarValidacion(d)
+                    // T-59: al ganar se revisan «Primera victoria» y «Rival temible».
+                    if (d.estado == EstadoDuelo.FINALIZADO && d.ganador != null && d.ganador == yo) {
+                        viewModelScope.launch {
+                            val nuevos = runCatching { logros() }.getOrDefault(emptyList())
+                            if (nuevos.isNotEmpty()) _estado.update { it.copy(logrosNuevos = nuevos) }
+                        }
+                    }
+                }
             }
         }
         viewModelScope.launch { pulsos.collect { revisarLimite() } }
@@ -366,7 +383,11 @@ class PartidaDueloViewModel(
                     override suspend fun cerrarPorTiempo(duelo: Duelo) = nube.cerrarPorTiempo(duelo)
                     override suspend fun cerrarPorSenal(duelo: Duelo) = nube.cerrarPorSenal(duelo)
                 }
-                PartidaDueloViewModel(id, fuente, catalogoJuego(context), cierre)
+                val perfil = fuentePerfil(context)
+                val repositorioLogros = RepositorioLogros(context.applicationContext)
+                PartidaDueloViewModel(id, fuente, catalogoJuego(context), cierre) {
+                    repositorioLogros.otorgar(ReglasLogros.porVictorias(perfil.victorias()))
+                }
             }
         }
     }
