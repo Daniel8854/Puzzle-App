@@ -1,3 +1,4 @@
+// Pruebas de las reglas con el emulador (T-14). Se ejecutan con: npm test
 const { test, before, beforeEach, after } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,6 +21,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await entorno.clearFirestore();
+  // Datos de partida creados sin reglas: dos jugadores ya registrados.
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'usuarios/bob'), { nombre: 'Bob', nombreMinusculas: 'bob', avatar: 1 });
@@ -42,6 +44,8 @@ function registrar(db, uid, nombre) {
   });
   return lote.commit();
 }
+
+// ---------- Registro y datos privados ----------
 
 test('un jugador crea su perfil reservando un nombre libre', async () => {
   await assertSucceeds(registrar(alicia(), 'alicia', 'Alicia'));
@@ -79,6 +83,8 @@ test('puntajes, rankings, amistades y códigos sueltos no se escriben desde el c
   await assertFails(setDoc(doc(bob(), 'codigos/ABCDEFGH'), { uid: 'bob' }));
 });
 
+// ---------- Código de amigo (T-51) ----------
+
 function reservarCodigo(db, uid, codigo, para = uid) {
   const lote = writeBatch(db);
   lote.set(doc(db, `codigos/${codigo}`), { uid: para });
@@ -103,6 +109,8 @@ test('el código tiene 8 caracteres sin 0, O, 1 ni I, y no se reserva para otro'
   await assertFails(reservarCodigo(bob(), 'bob', 'ABCDEFGHJ'));
   await assertFails(reservarCodigo(bob(), 'bob', 'ABCDEFGH', 'alicia'));
 });
+
+// ---------- Solicitudes de amistad ----------
 
 test('se envía una solicitud válida y solo la ven sus dos jugadores', async () => {
   await registrar(alicia(), 'alicia', 'Alicia');
@@ -129,6 +137,8 @@ test('solo quien la recibe la acepta o la rechaza', async () => {
   await assertFails(updateDoc(doc(alicia(), 'solicitudes/alicia_bob'), { estado: 'aceptada' }));
   await assertSucceeds(updateDoc(doc(bob(), 'solicitudes/alicia_bob'), { estado: 'aceptada' }));
 });
+
+// ---------- Amistades (T-53) ----------
 
 async function solicitudPendiente() {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
@@ -160,6 +170,8 @@ test('no se crea una amistad sin solicitud aceptada ni la crea un tercero', asyn
   await assertFails(setDoc(doc(carlos(), 'usuarios/bob/amigos/alicia'), { nombre: 'X', avatar: 0, desde: serverTimestamp() }));
 });
 
+// ---------- Duelos (T-75) ----------
+
 async function hacerAmigos() {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
@@ -178,6 +190,7 @@ function desafio(db, retado = 'bob') {
 const pasarA = (db, estado, motivo) => updateDoc(doc(db, 'duelos/d1'),
   motivo ? { estado, motivo, actualizadoEn: serverTimestamp() } : { estado, actualizadoEn: serverTimestamp() });
 
+/** Duelo guardado hace [hace] milisegundos en el [estado] indicado. */
 function dueloAntiguo(estado, hace) {
   return entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'duelos/d1'), {
     retador: 'alicia', retado: 'bob', estado, dificultad: 4, imagenId: 'img1', semilla: 12345,
@@ -238,6 +251,8 @@ test('una sala que no empieza se cancela solo después de 30 segundos', async ()
   await assertFails(pasarA(bob(), 'cancelado', 'sala_vencida'));
 });
 
+// ---------- Eliminar cuenta (T-20) ----------
+
 async function cuentaCompleta() {
   await entorno.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
@@ -282,11 +297,15 @@ test('para borrarlas se pueden buscar las solicitudes enviadas y recibidas', asy
   await assertSucceeds(getDocs(query(collection(alicia(), 'solicitudes'), where('para', '==', 'alicia'))));
 });
 
+// ---------- Partidas para el ranking (T-79) ----------
+
+/** Temporada «AAAA-MM» en hora de Colombia, como Temporada.kt. */
 function mesColombia(ms) {
   const d = new Date(ms - 5 * 3600 * 1000);
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
 }
 
+/** 3×3 en 90 s, 3 movimientos y 1 pista: 1000 − 135 − 6 − 50 = 809 puntos. */
 function partida(cambios = {}) {
   const jugadaEn = Date.now() - 60000;
   return {
@@ -308,6 +327,7 @@ test('una partida que cuadra se sube con su id y no se puede cambiar', async () 
 test('los puntos deben salir de la fórmula (RNF-16)', async () => {
   await assertFails(subir(bob(), partida({ puntos: 810 })));
   await assertFails(subir(bob(), partida({ puntos: 5000 })));
+  // 4×4 en 72 s con 48 movimientos y sin pistas: 2000 − 72 − 72 = 1856.
   await assertSucceeds(subir(bob(), partida({
     dificultad: 4, movimientos: 2, registro: '1@500;2@72000', tiempoMs: 72000, pistas: 0, puntos: 2000 - 72 - 3,
   })));
@@ -332,9 +352,13 @@ test('no cuentan fotos propias, partidas de otro, ni temporadas o fechas que no 
   await assertFails(subir(invitado(), p));
 });
 
+// ---------- Fin del duelo (T-80) ----------
+
+/** Duelo 4×4 en curso que empezó hace [hace] ms. */
 function dueloEnCurso(hace = 60000) {
   return dueloAntiguo('en_curso', hace);
 }
+/** 4×4 completado: 2000 − 1·s − 1,5·mov − 100·pistas. */
 function resultado(tiempoMs, movimientos = 2, cambios = {}) {
   const registro = movimientos === 0 ? '' : Array.from({ length: movimientos }, (_, i) => `1@${i === movimientos - 1 ? tiempoMs : 100 * (i + 1)}`).join(';');
   const completada = cambios.completada ?? true;
@@ -371,6 +395,7 @@ test('al subir el segundo resultado se cierra con el ganador que corresponde (RF
 
 test('con los mismos puntos gana el menor tiempo y si todo es igual es empate', async () => {
   await dueloEnCurso();
+  // Alicia: 70 s y 4 mov = 1924; Bob: 71 s y 2 mov = 1926 → gana Bob por puntos.
   await subirResultado(alicia(), 'alicia', resultado(70000, 4));
   await assertSucceeds(cerrar(bob(), 'bob', 'victoria', { uid: 'bob', r: resultado(71000, 2) }));
 });
@@ -411,6 +436,9 @@ test('no se abandona después de completar ni se sube resultado a un duelo cerra
   await assertFails(subirResultado(alicia(), 'alicia', resultado(72000)));
 });
 
+// ---------- Duelo en vivo (T-39) ----------
+
+/** Avance de un 4×4 (15 piezas). */
 const avance = (cambios = {}) => ({ piezas: 3, total: 15, movimientos: 10, tiempoMs: 20000, pistas: 0, latido: serverTimestamp(), ...cambios });
 const publicar = (db, uid, a) => setDoc(doc(db, `duelos/d1/vivo/${uid}`), a);
 
@@ -441,6 +469,9 @@ test('no se publica avance si el duelo no está en curso', async () => {
   await assertFails(publicar(alicia(), 'alicia', avance()));
 });
 
+// ---------- Desconexión (T-81) ----------
+
+/** Última señal de [uid] hace [hace] ms. */
 const latidoHace = (uid, hace) => entorno.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `duelos/d1/vivo/${uid}`), {
   piezas: 3, total: 15, movimientos: 10, tiempoMs: 20000, pistas: 0, latido: Timestamp.fromMillis(Date.now() - hace),
 }));
@@ -490,6 +521,8 @@ test('quien ya pasó 20 s sin señal no puede volver a publicar', async () => {
   await assertSucceeds(publicar(bob(), 'bob', avance()));
 });
 
+// ---------- Validación cruzada (T-41) ----------
+
 const validar = (db, uid, valido = true, cambios = {}) =>
   setDoc(doc(db, `duelos/d1/validaciones/${uid}`), { valido, validadoEn: serverTimestamp(), ...cambios });
 
@@ -507,9 +540,12 @@ test('cada teléfono publica su validación una sola vez cuando el duelo termin�
   await assertFails(getDoc(doc(carlos(), 'duelos/d1/validaciones/alicia')));
 });
 
+// ---------- Rival al azar (T-44) ----------
+
 const buscarRival = (db, uid, dificultad = 4) =>
   setDoc(doc(db, `busquedas/${uid}`), { dificultad, creadaEn: serverTimestamp(), dueloId: null });
 
+/** Lo que hace la app de [quien] al emparejar con [rival]: duelo en la sala y anotarlo en la búsqueda del otro. */
 function emparejar(db, quien, rival, cambios = {}, anotar = 'd1') {
   const lote = writeBatch(db);
   lote.set(doc(db, 'duelos/d1'), {
@@ -551,8 +587,34 @@ test('a quien ya emparejaron no se le empareja otra vez ni con una búsqueda ven
   await assertFails(emparejar(alicia(), 'alicia', 'carlos'));
 });
 
+// ---------- Perfil (T-57) ----------
+
+test('cada uno consulta sus totales de todas las temporadas, pero no los de otro', async () => {
+  await entorno.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    for (const [mes, uid, trofeos] of [['2026-11', 'alicia', 60], ['2026-12', 'alicia', 30], ['2026-12', 'bob', 90]]) {
+      await setDoc(doc(db, `temporadas/${mes}/jugadores/${uid}`), { uid, puntos: 0, trofeos, origen: 'x', alcanzadoEn: Timestamp.now() });
+    }
+  });
+  const mios = await assertSucceeds(getDocs(query(collectionGroup(alicia(), 'jugadores'), where('uid', '==', 'alicia'))));
+  assert.equal(mios.docs.reduce((s, d) => s + d.data().trofeos, 0), 90);
+  await assertFails(getDocs(query(collectionGroup(alicia(), 'jugadores'), where('uid', '==', 'bob'))));
+  await assertFails(getDocs(collectionGroup(invitado(), 'jugadores')));
+});
+
+test('las victorias VS se cuentan con consultas que solo ven duelos propios', async () => {
+  await dueloAntiguo('finalizado', 1000);
+  await entorno.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'duelos/d1'), { ganador: 'alicia', motivo: 'victoria' }));
+  const r = await assertSucceeds(getDocs(query(collection(alicia(), 'duelos'), where('retador', '==', 'alicia'), where('ganador', '==', 'alicia'))));
+  assert.equal(r.size, 1);
+  await assertFails(getDocs(query(collection(carlos(), 'duelos'), where('ganador', '==', 'alicia'))));
+});
+
+// ---------- Puntos y trofeos por temporada (T-83) ----------
+
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });
 
+/** Sube una partida y suma sus puntos a la temporada en la misma escritura. */
 function partidaConTotal(db, p, puntos, trofeos = 0, temporada = p.temporada) {
   const lote = writeBatch(db);
   lote.set(doc(db, `partidas/${p.uid}_${p.jugadaEn}`), p);
@@ -566,6 +628,7 @@ test('los puntos de cada partida se suman a la temporada una sola vez', async ()
   await assertSucceeds(partidaConTotal(bob(), p1, 809));
   const p2 = partida({ jugadaEn: p1.jugadaEn + 1 });
   await assertSucceeds(partidaConTotal(bob(), p2, 1618));
+  // Volver a sumar la misma partida sin crearla no vale.
   await assertFails(setDoc(doc(bob(), `temporadas/${p1.temporada}/jugadores/bob`), total(2427, 0, `partida:bob_${p2.jugadaEn}`)));
   await assertSucceeds(getDoc(doc(alicia(), `temporadas/${p1.temporada}/jugadores/bob`)));
 });
@@ -577,9 +640,11 @@ test('no se suma a otra temporada ni al total de otro jugador', async () => {
   const lote = writeBatch(deAlicia);
   lote.set(doc(deAlicia, `temporadas/${p.temporada}/jugadores/bob`), total(809, 0, `partida:bob_${p.jugadaEn}`));
   await assertFails(lote.commit());
+  // Sin partida no hay suma.
   await assertFails(setDoc(doc(bob(), `temporadas/${p.temporada}/jugadores/bob`), total(10, 0, 'partida:bob_1')));
 });
 
+/** Suma los trofeos de bob por el duelo d1 con su marca. */
 function trofeos(db, temporada, cantidad, puntos = 0) {
   const lote = writeBatch(db);
   lote.set(doc(db, `temporadas/${temporada}/jugadores/bob`), total(puntos, cantidad, 'duelo:d1'));
@@ -619,11 +684,15 @@ test('cada uno borra sus totales y marcas al eliminar la cuenta', async () => {
   await assertSucceeds(deleteDoc(doc(bob(), `temporadas/${t}/jugadores/bob`)));
 });
 
+// ---------- Cierre mensual de temporada (T-56) ----------
+
 test('una temporada cerrada no recibe partidas ni trofeos, pero se puede consultar', async () => {
+  // Una partida del mes pasado que se sube hoy ya no suma.
   const mesPasado = Date.now() - 40 * 24 * 3600 * 1000;
   const vieja = partida({ jugadaEn: mesPasado, temporada: mesColombia(mesPasado) });
   await assertFails(partidaConTotal(bob(), vieja, 809));
   await assertFails(subir(bob(), vieja));
+  // Lo archivado se sigue leyendo como temporada anterior.
   await entorno.withSecurityRulesDisabled((ctx) => setDoc(
     doc(ctx.firestore(), `temporadas/${mesColombia(mesPasado)}/jugadores/alicia`),
     { uid: 'alicia', puntos: 5000, trofeos: 90, origen: 'partida:x', alcanzadoEn: Timestamp.fromMillis(mesPasado) },
