@@ -12,6 +12,9 @@ import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
 import co.edu.univalle.puzzle.datos.fotos.RepositorioFotos
 import co.edu.univalle.puzzle.datos.catalogo.Ubicacion
 import co.edu.univalle.puzzle.motor.ResultadoPartida
+import co.edu.univalle.puzzle.datos.logros.RepositorioLogros
+import co.edu.univalle.puzzle.dominio.perfil.ReglasLogros
+import kotlinx.coroutines.flow.first
 
 /**
  * Lo que Modos y Partida necesitan del catálogo (T-71). Es una interfaz para probar los
@@ -59,8 +62,15 @@ fun catalogoJuego(context: Context): CatalogoJuego {
 fun registroResultados(context: Context): RegistroResultados {
     val app = context.applicationContext
     val progreso = RepositorioProgreso(app)
+    val logros = RepositorioLogros(app)
     return RegistroResultados { modo, dificultad, imagenId, semilla, resultado ->
         // Queda pendiente en el teléfono y se sube ahora o al volver la conexión (T-35).
-        progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla) { SincronizadorResultados.pedir(app) }
+        val resumen = progreso.registrar(modo, dificultad, resultado, imagenId, semilla = semilla) { SincronizadorResultados.pedir(app) }
+        // T-59: logros que cumple esta partida (la racha ya la cuenta).
+        val nuevos = runCatching {
+            val racha = progreso.rachaFlujo().first()
+            logros.otorgar(ReglasLogros.porPartida(modo, dificultad, resultado, racha))
+        }.getOrDefault(emptyList())
+        resumen.copy(logrosNuevos = nuevos)
     }
 }

@@ -385,4 +385,29 @@ class PartidaDueloViewModelTest {
         advanceUntilIdle()
         assertTrue("abandonar:ana" in cierre.hechos)
     }
+
+    // ---------- T-59: logros de duelo ----------
+
+    @Test
+    fun `al ganar se anuncian los logros nuevos y al perder no se piden`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        var pedidos = 0
+        val vm = PartidaDueloViewModel("d1", fuente, catalogo, CierreFalso(), { ahora }, pulsos) {
+            pedidos++
+            listOf(co.edu.univalle.puzzle.dominio.perfil.Logro.PRIMERA_VICTORIA)
+        }
+        advanceUntilIdle()
+        fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana"))
+        advanceUntilIdle()
+        assertEquals(1, pedidos)
+        assertEquals(listOf(co.edu.univalle.puzzle.dominio.perfil.Logro.PRIMERA_VICTORIA), vm.estado.value.logrosNuevos)
+
+        val otra = FuenteDuelosFalsa(duelos = listOf(enCurso))
+        var pedidosPerdiendo = 0
+        PartidaDueloViewModel("d1", otra, catalogo, CierreFalso(), { ahora }, pulsos) { pedidosPerdiendo++; emptyList() }
+        advanceUntilIdle()
+        otra.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "luis"))
+        advanceUntilIdle()
+        assertEquals(0, pedidosPerdiendo)
+    }
 }

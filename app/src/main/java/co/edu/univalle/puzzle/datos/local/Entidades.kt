@@ -96,6 +96,14 @@ data class ImagenDescargada(
     val fechaMs: Long
 )
 
+/** Logro desbloqueado por una cuenta (T-59, RF-46): uno por logro, así no se otorga dos veces. */
+@Entity(tableName = "logros", primaryKeys = ["cuentaId", "logroId"])
+data class LogroObtenido(
+    val cuentaId: String,
+    val logroId: String,
+    val obtenidoEnMs: Long
+)
+
 @Entity(tableName = "fotos_propias", indices = [Index("cuentaId")])
 data class FotoPropia(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

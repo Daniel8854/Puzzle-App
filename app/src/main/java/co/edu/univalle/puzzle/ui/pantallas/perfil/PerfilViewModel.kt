@@ -25,6 +25,8 @@ data class EstadoPerfil(
     val records: Map<Int, Int> = emptyMap(),
     val victorias: Int? = null,
     val trofeos: Trofeos? = null,
+    /** Logros obtenidos (T-59): los demás se ven bloqueados con su condición. */
+    val logros: Set<String> = emptySet(),
     val sinConexion: Boolean = false
 )
 
@@ -40,6 +42,7 @@ class PerfilViewModel(
         viewModelScope.launch { fuente.completadas().collect { n -> _estado.update { it.copy(puzzles = n) } } }
         viewModelScope.launch { fuente.racha().collect { n -> _estado.update { it.copy(racha = n) } } }
         viewModelScope.launch { fuente.records().collect { r -> _estado.update { it.copy(records = r) } } }
+        viewModelScope.launch { fuente.logros().collect { l -> _estado.update { it.copy(logros = l) } } }
         recargar()
     }
 

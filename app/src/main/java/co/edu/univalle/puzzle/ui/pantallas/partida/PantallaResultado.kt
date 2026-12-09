@@ -43,6 +43,7 @@ import co.edu.univalle.puzzle.ui.juego.formatoPuntos
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 import kotlin.random.Random
+import co.edu.univalle.puzzle.ui.pantallas.perfil.AnuncioLogro
 
 private val Verde = Color(0xFF3CC29A)
 private val Dorado = Color(0xFFF2A93B)
@@ -110,6 +111,9 @@ fun PantallaResultado(
                 Dato("${r.movimientos}", "Mov. · ${r.pistas} ${if (r.pistas == 1) "pista" else "pistas"}")
                 Dato(formatoPuntos(resumen.puntos), "Puntos", destacado = true)
             }
+
+            // T-59 (RF-46): los logros desbloqueados se anuncian aquí.
+            resumen.logrosNuevos.forEach { AnuncioLogro(it) }
 
             BotonPrincipal("Siguiente puzzle", habilitado = true, alPulsar = alSiguiente)
             if (puedeRetar) BotonSecundario("⚔ Retar amigo", alRetar)

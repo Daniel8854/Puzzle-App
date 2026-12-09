@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.datos.progreso
 
+import co.edu.univalle.puzzle.dominio.perfil.Logro
 import android.content.Context
 import co.edu.univalle.puzzle.datos.local.BaseDatosPuzzle
 import co.edu.univalle.puzzle.datos.local.PartidaGuardada
@@ -24,7 +25,9 @@ data class ResumenPartida(
     val puntos: Int,
     val nuevoRecord: Boolean,
     /** Mejor marca anterior en piezas (T-31); null si es la primera partida de ese modo y tamaño. */
-    val mejorMarca: Int? = null
+    val mejorMarca: Int? = null,
+    /** Logros que se desbloquearon con esta partida (T-59, RF-46). */
+    val logrosNuevos: List<Logro> = emptyList()
 )
 
 // El invitado nunca sube nada a la nube, así que no aparece en ningún ranking.
