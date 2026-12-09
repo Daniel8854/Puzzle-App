@@ -43,6 +43,13 @@ class PerfilViewModel(
         recargar()
     }
 
+    private var mostrado = false
+
+    /** La pantalla se mostró: la primera vez ya se está cargando; al volver (de editar) se recarga. */
+    fun alMostrar() {
+        if (mostrado) recargar() else mostrado = true
+    }
+
     /** Vuelve a leer la nube: al abrir la pantalla y al volver de editar el perfil. */
     fun recargar() {
         viewModelScope.launch {

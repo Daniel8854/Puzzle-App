@@ -46,6 +46,7 @@ import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaCrearDesafio
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaBuscarRival
 import co.edu.univalle.puzzle.ui.pantallas.ranking.PantallaRanking
 import co.edu.univalle.puzzle.ui.pantallas.perfil.PantallaPerfil
+import co.edu.univalle.puzzle.ui.pantallas.perfil.PantallaEditarPerfil
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaDesafioRecibido
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaMisDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaPartidaDuelo
@@ -356,7 +357,16 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         // T-57: perfil con estadísticas.
         composable(Rutas.PERFIL) {
             SeccionProtegida("Perfil", crearCuenta, volver) {
-                PantallaPerfil(alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) })
+                PantallaPerfil(
+                    alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) },
+                    alEditar = { nav.navigate(Rutas.EDITAR_PERFIL) }
+                )
+            }
+        }
+        // T-58: editar nombre y avatar.
+        composable(Rutas.EDITAR_PERFIL) {
+            SeccionProtegida("Perfil", crearCuenta, volver) {
+                PantallaEditarPerfil(alGuardar = volver, alVolver = volver)
             }
         }
         composable(Rutas.CONFIGURACION) {

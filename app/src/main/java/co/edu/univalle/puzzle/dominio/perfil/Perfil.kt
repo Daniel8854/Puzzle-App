@@ -8,7 +8,9 @@ data class PerfilNube(
     val nombre: String,
     val avatar: Int,
     val codigo: String?,
-    val unidoEnMs: Long?
+    val unidoEnMs: Long?,
+    /** Foto propia del avatar (T-58): miniatura JPEG en base64, o null si usa un color. */
+    val foto: String? = null
 )
 
 /** Trofeos de Duelo VS: los de la temporada actual y los de todas las temporadas (RF-45). */

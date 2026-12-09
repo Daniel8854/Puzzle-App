@@ -610,6 +610,56 @@ test('las victorias VS se cuentan con consultas que solo ven duelos propios', as
   await assertFails(getDocs(query(collection(carlos(), 'duelos'), where('ganador', '==', 'alicia'))));
 });
 
+// ---------- Editar nombre y avatar (T-58) ----------
+
+/** Alicia con perfil y nombre reservado, amiga de Bob. */
+async function perfilDeAlicia() {
+  await entorno.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'usuarios/alicia'), { nombre: 'Alicia', nombreMinusculas: 'alicia', avatar: 1, creadoEn: Timestamp.now() });
+    await setDoc(doc(db, 'nombres/alicia'), { uid: 'alicia' });
+    await setDoc(doc(db, 'usuarios/bob/amigos/alicia'), { nombre: 'Alicia', avatar: 1, desde: Timestamp.now() });
+    await setDoc(doc(db, 'nombres/bob'), { uid: 'bob' });
+  });
+}
+function renombrar(db, nombre, { liberar = true, reservar = true, avatar = 1, copia = true } = {}) {
+  const lote = writeBatch(db);
+  const clave = nombre.toLowerCase();
+  lote.update(doc(db, 'usuarios/alicia'), { nombre, nombreMinusculas: clave, avatar });
+  if (reservar) lote.set(doc(db, `nombres/${clave}`), { uid: 'alicia' });
+  if (liberar) lote.delete(doc(db, 'nombres/alicia'));
+  if (copia) lote.update(doc(db, 'usuarios/bob/amigos/alicia'), { nombre, avatar });
+  return lote.commit();
+}
+
+test('se cambia el nombre reservando el nuevo, liberando el anterior y actualizando a los amigos', async () => {
+  await perfilDeAlicia();
+  await assertFails(renombrar(alicia(), 'Al'));
+  await assertFails(renombrar(alicia(), 'Ali cia!'));
+  await assertFails(renombrar(alicia(), 'Licha', { reservar: false }));
+  await assertFails(renombrar(alicia(), 'Licha', { liberar: false }));
+  await assertFails(renombrar(alicia(), 'Bob'));
+  await assertSucceeds(renombrar(alicia(), 'Licha', { avatar: 3 }));
+  const copia = await getDoc(doc(bob(), 'usuarios/bob/amigos/alicia'));
+  assert.equal(copia.data().nombre, 'Licha');
+});
+
+test('la copia en la lista del amigo solo la cambia su dueño y debe coincidir con su perfil', async () => {
+  await perfilDeAlicia();
+  await assertFails(updateDoc(doc(alicia(), 'usuarios/bob/amigos/alicia'), { nombre: 'Otra' }));
+  await assertFails(updateDoc(doc(carlos(), 'usuarios/bob/amigos/alicia'), { nombre: 'Alicia', avatar: 1 }));
+});
+
+test('avatar de color o foto propia pequeña', async () => {
+  await perfilDeAlicia();
+  const editar = (cambios) => updateDoc(doc(alicia(), 'usuarios/alicia'), cambios);
+  await assertSucceeds(editar({ avatar: 5, foto: 'x'.repeat(20000) }));
+  await assertFails(editar({ foto: 'x'.repeat(30000) }));
+  await assertFails(editar({ avatar: 9 }));
+  await assertFails(editar({ trofeos: 999 }));
+  await assertFails(updateDoc(doc(bob(), 'usuarios/alicia'), { avatar: 2 }));
+});
+
 // ---------- Puntos y trofeos por temporada (T-83) ----------
 
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });

@@ -40,7 +40,8 @@ fun fuentePerfil(context: Context): FuentePerfil {
                 d.getString("nombre").orEmpty(),
                 (d.getLong("avatar") ?: 0).toInt(),
                 d.getString("codigo"),
-                d.getTimestamp("creadoEn")?.toDate()?.time
+                d.getTimestamp("creadoEn")?.toDate()?.time,
+                d.getString("foto")
             )
         }
 

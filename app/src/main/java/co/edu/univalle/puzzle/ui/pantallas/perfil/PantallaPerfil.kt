@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,19 +40,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.perfil.TextosPerfil
 import co.edu.univalle.puzzle.dominio.ranking.TablaRanking
 import co.edu.univalle.puzzle.ui.navegacion.Rutas
 import co.edu.univalle.puzzle.ui.pantallas.BarraInferior
-import co.edu.univalle.puzzle.ui.pantallas.duelo.AvatarDuelo
 
 /** 12 · Perfil (T-57, RF-45). */
 @Composable
-fun PantallaPerfil(alNavegar: (String) -> Unit) {
+fun PantallaPerfil(alNavegar: (String) -> Unit, alEditar: () -> Unit = {}) {
     val context = LocalContext.current
     val vm: PerfilViewModel = viewModel(key = "perfil", factory = PerfilViewModel.fabrica(context))
     val e by vm.estado.collectAsStateWithLifecycle()
+    // Al volver de «Editar perfil» se lee de nuevo el nombre y el avatar.
+    LaunchedEffect(Unit) { vm.alMostrar() }
     Scaffold(
         bottomBar = { BarraInferior(Rutas.PERFIL, alNavegar) },
         containerColor = MaterialTheme.colorScheme.background
@@ -65,7 +68,14 @@ fun PantallaPerfil(alNavegar: (String) -> Unit) {
             }
             val p = e.perfil
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AvatarDuelo(JugadorEncontrado("", p?.nombre ?: "?", p?.avatar ?: 0), 88.dp)
+                // T-58: el lápiz (✎) abre «Editar perfil».
+                Box(Modifier.clickable(onClickLabel = "Editar perfil", role = Role.Button, onClick = alEditar)) {
+                    AvatarPerfil(p?.nombre ?: "?", p?.avatar ?: 0, p?.foto, 88.dp)
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) { Text("✎", color = Color.White) }
+                }
                 Text(p?.nombre ?: "Jugador", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (p != null) {
                     Text(
@@ -103,11 +113,19 @@ fun PantallaPerfil(alNavegar: (String) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (n in 3..5) Dato(e.records[n]?.let(TablaRanking::miles) ?: "—", "$n×$n")
             }
-            OutlinedButton(
-                onClick = { alNavegar(Rutas.AMIGOS) },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text("Agregar amigo", fontWeight = FontWeight.SemiBold) }
+            // Acciones · Perfil
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = alEditar,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(52.dp)
+                ) { Text("Editar perfil", fontWeight = FontWeight.SemiBold) }
+                OutlinedButton(
+                    onClick = { alNavegar(Rutas.AMIGOS) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(52.dp)
+                ) { Text("Agregar amigo", fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }

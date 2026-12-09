@@ -14,7 +14,10 @@ service cloud.firestore {
     function soloCambia(campos) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
     }
-    function nombreValido(n) { return n is string && n.size() >= 3 && n.size() <= 20; }
+    // Mismas reglas que ValidacionCuenta.kt (RF-01): de 3 a 20 caracteres, letras, números, espacios o _.
+    function nombreValido(n) {
+      return n is string && n.size() >= 3 && n.size() <= 20 && n.matches('^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_ ]+$');
+    }
     function docEn(ruta) { return path('/databases/' + database + '/documents/' + ruta); }
 
     // Perfil público: lo ven los jugadores registrados (para buscar amigos y el ranking).
@@ -27,8 +30,24 @@ service cloud.firestore {
         && request.resource.data.avatar is int
         // El nombre debe quedar reservado a su nombre en la misma operación (nombre único, RF-01).
         && getAfter(docEn('nombres/' + request.resource.data.nombreMinusculas)).data.uid == uid;
+      // Editar perfil (T-58, RF-48): nombre válido y reservado a su nombre en la misma operación,
+      // liberando el anterior; avatar de color o foto propia en miniatura (sin Storage, plan Spark).
+      function edicionValida() {
+        let nuevo = request.resource.data;
+        let cambiaNombre = nuevo.nombreMinusculas != resource.data.nombreMinusculas;
+        return soloCambia(['nombre', 'nombreMinusculas', 'avatar', 'foto'])
+          && nombreValido(nuevo.nombre)
+          && nuevo.nombreMinusculas == nuevo.nombre.lower()
+          && nuevo.avatar is int && nuevo.avatar >= 0 && nuevo.avatar < 8
+          && (!('foto' in nuevo) || (nuevo.foto is string && nuevo.foto.size() <= 24000))
+          && (!cambiaNombre || (
+            getAfter(docEn('nombres/' + nuevo.nombreMinusculas)).data.uid == uid
+            && !existsAfter(docEn('nombres/' + resource.data.nombreMinusculas))));
+      }
       allow update: if esYo(uid) && (
-        (soloCambia(['avatar']) && request.resource.data.avatar is int)
+        (soloCambia(['avatar']) && request.resource.data.avatar is int
+          && request.resource.data.avatar >= 0 && request.resource.data.avatar < 8)
+        || edicionValida()
         // Código de amigo (T-51): se pone una sola vez y en la misma operación queda reservado
         // a su nombre en «codigos/{codigo}».
         || (!('codigo' in resource.data) && soloCambia(['codigo'])
@@ -56,7 +75,11 @@ service cloud.firestore {
           && request.resource.data.avatar is int
           && request.resource.data.desde == request.time
           && solicitudAceptada();
-        allow update: if false;
+        // T-58: cada uno actualiza su nombre y avatar en la lista de sus amigos, igual que en su perfil.
+        allow update: if conSesion() && request.auth.uid == amigo
+          && soloCambia(['nombre', 'avatar'])
+          && request.resource.data.nombre == getAfter(docEn('usuarios/' + amigo)).data.nombre
+          && request.resource.data.avatar == getAfter(docEn('usuarios/' + amigo)).data.avatar;
         // Al eliminar su cuenta (T-20) cada uno borra la amistad en su lista y en la del otro.
         allow delete: if conSesion() && request.auth.uid in [uid, amigo];
       }
