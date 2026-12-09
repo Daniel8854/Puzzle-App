@@ -29,6 +29,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import co.edu.univalle.puzzle.motor.posicionesMovibles
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -131,6 +136,7 @@ fun TableroPuzzle(
                     )
                 }
         ) {
+            val movibles = tablero.posicionesMovibles()
             for (posicion in 0 until tablero.totalCasillas) {
                 val pieza = tablero.piezaEn(posicion)
                 if (pieza == Tablero.VACIA) continue
@@ -140,6 +146,14 @@ fun TableroPuzzle(
                         (tablero.filaDe(posicion) * ladoPiezaPx).toInt()
                     )
                     val desplazamiento by animateIntOffsetAsState(destino, tween(90), label = "pieza")
+                    // T-67: con TalkBack cada pieza dice su número y su lugar; las que se pueden mover
+                    // tienen la acción «Mover» (doble toque), igual que tocarlas.
+                    val movible = !bloqueado && posicion in movibles
+                    val accesible = Modifier.semantics {
+                        contentDescription = "Pieza $pieza, fila ${tablero.filaDe(posicion) + 1}, columna ${tablero.columnaDe(posicion) + 1}"
+                        stateDescription = if (movible) "Se puede mover" else "No se puede mover"
+                        if (movible) onClick(label = "Mover") { moverActual(posicion); true }
+                    }
                     Pieza(
                         pieza = pieza,
                         tamano = n,
@@ -147,7 +161,7 @@ fun TableroPuzzle(
                         mostrarNumero = mostrarNumeros,
                         resaltada = posicion == pista,
                         flecha = if (flechas && !bloqueado) tablero.flechaHaciaHueco(posicion) else null,
-                        modifier = Modifier.offset { desplazamiento }.size(ladoPiezaDp).padding(1.5.dp)
+                        modifier = Modifier.offset { desplazamiento }.size(ladoPiezaDp).then(accesible).padding(1.5.dp)
                     )
                 }
             }

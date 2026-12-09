@@ -78,15 +78,18 @@ fun PantallaEditarPerfil(alGuardar: () -> Unit, alVolver: () -> Unit) {
             }
         }
         Text("O elige un color", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ColoresAvatar.forEachIndexed { i, color ->
-                val elegido = e.foto == null && e.avatar == i
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(color)
-                        .then(if (elegido) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                        .clickable(role = Role.RadioButton) { vm.elegirAvatar(i) }
-                        .semantics { contentDescription = "Color ${i + 1}"; selected = elegido }
-                )
+        // Dos filas de 4: cada color mide 44 dp (RNF-20) y caben en pantallas de 4,7" (RNF-07).
+        ColoresAvatar.withIndex().chunked(4).forEach { fila ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                fila.forEach { (i, color) ->
+                    val elegido = e.foto == null && e.avatar == i
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(color)
+                            .then(if (elegido) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
+                            .clickable(role = Role.RadioButton) { vm.elegirAvatar(i) }
+                            .semantics { contentDescription = "Color ${i + 1}"; selected = elegido }
+                    )
+                }
             }
         }
         CampoAcceso(

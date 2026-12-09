@@ -99,7 +99,7 @@ fun PantallaDesafioRecibido(
                 NoDisponible.EXPIRO -> Desafios.haceCuanto(e.expiroHaceMs)
                 else -> "Ya no se puede aceptar"
             },
-            color = if (noDisponible == null) NaranjaDuelo else RojoDuelo, fontWeight = FontWeight.Bold
+            color = if (noDisponible == null) NaranjaTexto else RojoTexto, fontWeight = FontWeight.Bold
         )
 
         TarjetaDuelo {

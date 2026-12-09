@@ -33,6 +33,10 @@ import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
 
+/**
+ * Rival al azar (T-44, RF-32). El Figma no tiene una pantalla propia: usa los mismos componentes
+ * de Duelo VS (chips de dificultad, tarjetas y botones) que «Crear desafío» (07).
+ */
 @Composable
 fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () -> Unit) {
     val context = LocalContext.current
@@ -74,13 +78,13 @@ fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () ->
                         )
                     }
                     FaseBusqueda.SIN_RIVAL -> {
-                        Text("No encontramos rival", fontWeight = FontWeight.Bold, color = NaranjaDuelo)
+                        Text("No encontramos rival", fontWeight = FontWeight.Bold, color = NaranjaTexto)
                         Text(
                             "Nadie buscaba ${Desafios.etiqueta(e.dificultad)} en 30 s. Intenta de nuevo o reta a un amigo.",
                             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    FaseBusqueda.EMPAREJADO -> Text("¡Rival encontrado!", fontWeight = FontWeight.Bold, color = VerdeDuelo)
+                    FaseBusqueda.EMPAREJADO -> Text("¡Rival encontrado!", fontWeight = FontWeight.Bold, color = VerdeTexto)
                     FaseBusqueda.ELIGIENDO -> {
                         Text("🎲", style = MaterialTheme.typography.headlineMedium)
                         Text(
@@ -91,7 +95,7 @@ fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () ->
                 }
             }
         }
-        e.error?.let { Text(it, color = RojoDuelo) }
+        e.error?.let { Text(it, color = RojoTexto) }
         if (e.fase == FaseBusqueda.BUSCANDO) {
             OutlinedButton(
                 onClick = vm::cancelar,

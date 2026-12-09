@@ -33,6 +33,12 @@ val NaranjaDuelo = Color(0xFFF2A93B)
 val VerdeDuelo = Color(0xFF3CC29A)
 val RojoDuelo = Color(0xFFE8637A)
 
+// T-67 (RNF-20): tonos para texto o para fondo con texto blanco; cumplen contraste AA (4.5:1) sobre
+// blanco y sobre el fondo de la app. Los de arriba quedan para puntos, barras y bordes.
+val VerdeTexto = Color(0xFF1A7A5E)
+val RojoTexto = Color(0xFFC42B3F)
+val NaranjaTexto = Color(0xFF9A5B00)
+
 /** Fuente real de las pantallas de duelo: Firestore y el catálogo incluido en la app. */
 fun fuenteDuelos(context: Context): FuenteDuelos = RepositorioDuelos(RepositorioCatalogo(context.applicationContext))
 
