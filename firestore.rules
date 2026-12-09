@@ -57,7 +57,11 @@ service cloud.firestore {
 
       // Datos privados: correo, consentimiento del aviso y preferencias.
       match /privado/{privado} {
-        allow read, write: if esYo(uid);
+        allow read, delete: if esYo(uid);
+        // T-77 (RNF-14): solo el correo y el consentimiento del aviso (Ley 1581); nunca una contraseña,
+        // que la guarda Firebase Authentication.
+        allow create, update: if esYo(uid) && request.resource.data.keys()
+          .hasOnly(['correo', 'avisoVersion', 'avisoAceptadoEn', 'mayorDeEdad']);
       }
       // Amigos aceptados (T-53). Quien acepta la solicitud crea la amistad en las dos cuentas en
       // la misma operación; solo se permite si esa solicitud queda aceptada.

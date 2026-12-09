@@ -660,6 +660,47 @@ test('avatar de color o foto propia pequeña', async () => {
   await assertFails(updateDoc(doc(bob(), 'usuarios/alicia'), { avatar: 2 }));
 });
 
+// ---------- Privacidad y seguridad (T-77) ----------
+
+test('RNF-14: ninguna contraseña se guarda en la base, ni en el perfil ni en los datos privados', async () => {
+  const db = alicia();
+  const lote = writeBatch(db);
+  lote.set(doc(db, 'nombres/alicia'), { uid: 'alicia' });
+  lote.set(doc(db, 'usuarios/alicia'), {
+    nombre: 'Alicia', nombreMinusculas: 'alicia', avatar: 0, creadoEn: serverTimestamp(), contrasena: '12345678',
+  });
+  await assertFails(lote.commit());
+  await assertSucceeds(registrar(alicia(), 'alicia', 'Alicia'));
+  await assertFails(setDoc(doc(alicia(), 'usuarios/alicia/privado/datos'), {
+    correo: 'a@correo.com', avisoVersion: 1, avisoAceptadoEn: 1, mayorDeEdad: true, contrasena: '12345678',
+  }));
+  await assertFails(updateDoc(doc(alicia(), 'usuarios/alicia'), { contrasena: '12345678' }));
+  await assertSucceeds(setDoc(doc(alicia(), 'usuarios/alicia/privado/datos'), {
+    correo: 'a@correo.com', avisoVersion: 1, avisoAceptadoEn: 1, mayorDeEdad: true,
+  }));
+});
+
+test('RNF-15: las fotos propias no se suben a la nube; solo la miniatura que se elige como avatar', async () => {
+  await assertFails(setDoc(doc(bob(), 'usuarios/bob/fotos/1'), { datos: 'x' }));
+  await assertFails(setDoc(doc(bob(), 'fotos/1'), { uid: 'bob', datos: 'x' }));
+  await assertFails(updateDoc(doc(bob(), 'usuarios/bob'), { fotos: ['x', 'y'] }));
+  await assertSucceeds(updateDoc(doc(bob(), 'usuarios/bob'), { avatar: 1, foto: 'x'.repeat(100) }));
+});
+
+test('RNF-15 y RF-07: nadie lee los datos privados ni las marcas de otro, ni sin sesión', async () => {
+  await assertFails(getDoc(doc(invitado(), 'usuarios/bob/privado/datos')));
+  await assertFails(getDoc(doc(carlos(), 'usuarios/bob/privado/datos')));
+  await assertFails(getDocs(collection(carlos(), 'usuarios/bob/privado')));
+  await assertFails(deleteDoc(doc(carlos(), 'usuarios/bob')));
+  await assertFails(deleteDoc(doc(carlos(), 'nombres/bob')));
+});
+
+test('lo que no tiene regla está cerrado', async () => {
+  await assertFails(getDoc(doc(bob(), 'administracion/config')));
+  await assertFails(setDoc(doc(bob(), 'cualquier/cosa'), { a: 1 }));
+  await assertFails(getDocs(collection(bob(), 'usuarios/bob/privado/datos/extra')));
+});
+
 // ---------- Puntos y trofeos por temporada (T-83) ----------
 
 const total = (puntos, trofeos, origen) => ({ uid: 'bob', puntos, trofeos, origen, alcanzadoEn: serverTimestamp() });
