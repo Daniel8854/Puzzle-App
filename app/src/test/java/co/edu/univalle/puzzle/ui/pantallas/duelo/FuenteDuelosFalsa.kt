@@ -24,6 +24,14 @@ class FuenteDuelosFalsa(
     val cambios = mutableListOf<Triple<String, EstadoDuelo, MotivoDuelo?>>()
 
     override fun miUid() = "ana"
+
+    /** T-60: puntos subidos por duelo; cuenta las lecturas. */
+    val puntosPorDuelo = mutableMapOf<String, Map<String, Int>>()
+    var lecturasPuntos = 0
+    override suspend fun puntos(dueloId: String): Map<String, Int> {
+        lecturasPuntos++
+        return puntosPorDuelo[dueloId].orEmpty()
+    }
     override fun duelos(): Flow<List<Duelo>> = duelosFlujo
     override fun duelo(id: String): Flow<Duelo?> = duelosFlujo.map { l -> l.firstOrNull { it.id == id } }
     override fun amigos(): Flow<List<JugadorEncontrado>> = amigosFlujo
