@@ -21,6 +21,8 @@ class FuenteDuelosFalsa(
     val amigosFlujo = MutableStateFlow(amigos)
     val duelosFlujo = MutableStateFlow(duelos)
     val creados = mutableListOf<Pair<String, Int>>()
+    /** Imagen elegida en cada desafío creado (null = automática). */
+    val imagenesElegidas = mutableListOf<String?>()
     val cambios = mutableListOf<Triple<String, EstadoDuelo, MotivoDuelo?>>()
 
     override fun miUid() = "ana"
@@ -36,6 +38,12 @@ class FuenteDuelosFalsa(
     override fun duelo(id: String): Flow<Duelo?> = duelosFlujo.map { l -> l.firstOrNull { it.id == id } }
     override fun amigos(): Flow<List<JugadorEncontrado>> = amigosFlujo
     override suspend fun jugador(uid: String) = amigosFlujo.value.firstOrNull { it.uid == uid } ?: JugadorEncontrado(uid, "Ana", 0)
+
+    override suspend fun crear(retado: String, dificultad: Int, imagenId: String?): String {
+        val id = crear(retado, dificultad)
+        imagenesElegidas += imagenId
+        return id
+    }
 
     override suspend fun crear(retado: String, dificultad: Int): String {
         if (falla) error("sin red")

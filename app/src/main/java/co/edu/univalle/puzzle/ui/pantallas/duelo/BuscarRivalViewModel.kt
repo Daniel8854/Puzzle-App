@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.duelo.FuenteEmparejamiento
 import co.edu.univalle.puzzle.datos.duelo.RepositorioEmparejamiento
 import co.edu.univalle.puzzle.dominio.duelo.Emparejamiento
@@ -126,7 +125,7 @@ class BuscarRivalViewModel(
 
     companion object {
         fun fabrica(context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { BuscarRivalViewModel(RepositorioEmparejamiento(RepositorioCatalogo(context.applicationContext))) }
+            initializer { BuscarRivalViewModel(RepositorioEmparejamiento(co.edu.univalle.puzzle.ui.pantallas.modos.repositorioCatalogo(context))) }
         }
     }
 }

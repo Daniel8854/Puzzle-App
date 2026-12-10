@@ -41,7 +41,9 @@ data class EstadoCrearDesafio(
 class CrearDesafioViewModel(
     private val fuente: FuenteDuelos,
     miCodigo: Flow<String?>,
-    private val reloj: () -> Long = System::currentTimeMillis
+    private val reloj: () -> Long = System::currentTimeMillis,
+    /** Amigo que llega ya elegido desde su perfil; si no está en la lista se elige el primero. */
+    private val amigoInicial: String? = null
 ) : ViewModel() {
     private val _estado = MutableStateFlow(EstadoCrearDesafio())
     val estado: StateFlow<EstadoCrearDesafio> = _estado.asStateFlow()
@@ -49,7 +51,7 @@ class CrearDesafioViewModel(
     init {
         viewModelScope.launch {
             fuente.amigos().collect { lista ->
-                _estado.update { e -> e.copy(amigos = lista, elegido = e.elegido ?: lista.firstOrNull()?.uid) }
+                _estado.update { e -> e.copy(amigos = lista, elegido = e.elegido ?: lista.firstOrNull { it.uid == amigoInicial }?.uid ?: lista.firstOrNull()?.uid) }
             }
         }
         viewModelScope.launch {
@@ -71,7 +73,8 @@ class CrearDesafioViewModel(
         if (!e.puedeEnviar) return
         _estado.update { it.copy(enviando = true) }
         viewModelScope.launch {
-            val id = runCatching { fuente.crear(amigo.uid, e.dificultad) }.getOrNull()
+            // La imagen siempre es aleatoria (RF-25): la elige el repositorio, no el retador.
+            val id = runCatching { fuente.crear(amigo.uid, e.dificultad, null) }.getOrNull()
             _estado.update {
                 if (id == null) it.copy(enviando = false, mensaje = "No se pudo enviar el desafío. Revisa tu conexión.")
                 else it.copy(enviando = false, creado = id)
@@ -83,8 +86,8 @@ class CrearDesafioViewModel(
     fun mensajeMostrado() = _estado.update { it.copy(mensaje = null) }
 
     companion object {
-        fun fabrica(fuente: FuenteDuelos): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CrearDesafioViewModel(fuente, RepositorioAmigos().miCodigo()) }
+        fun fabrica(fuente: FuenteDuelos, amigoInicial: String? = null): ViewModelProvider.Factory = viewModelFactory {
+            initializer { CrearDesafioViewModel(fuente, RepositorioAmigos().miCodigo(), amigoInicial = amigoInicial) }
         }
     }
 }

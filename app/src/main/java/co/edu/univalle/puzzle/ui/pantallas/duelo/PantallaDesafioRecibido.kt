@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,7 +75,7 @@ fun PantallaDesafioRecibido(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("NUEVO DESAFÍO", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = alVolver) { Text("×") }
+            TextButton(onClick = alVolver, modifier = Modifier.size(48.dp)) { androidx.compose.material3.Icon(co.edu.univalle.puzzle.ui.tema.Iconos.Cerrar, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onSurface) }
         }
         val d = e.duelo
         if (d == null) {
@@ -85,7 +86,7 @@ fun PantallaDesafioRecibido(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AvatarDuelo(e.rival, 64.dp)
             Text("VS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            AvatarDuelo(JugadorEncontrado("", "Tú", 0), 64.dp)
+            AvatarDuelo(miJugador(), 64.dp)
         }
         val noDisponible = e.noDisponible
         Text(
@@ -99,7 +100,7 @@ fun PantallaDesafioRecibido(
                 NoDisponible.EXPIRO -> Desafios.haceCuanto(e.expiroHaceMs)
                 else -> "Ya no se puede aceptar"
             },
-            color = if (noDisponible == null) NaranjaTexto else RojoTexto, fontWeight = FontWeight.Bold
+            color = if (noDisponible == null) naranjaTexto() else rojoTexto(), fontWeight = FontWeight.Bold
         )
 
         TarjetaDuelo {

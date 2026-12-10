@@ -194,9 +194,16 @@ class RepositorioAmigos : FuenteAmigos {
     /** Amigos aceptados, en orden alfabético. */
     override fun amigos(): Flow<List<JugadorEncontrado>> = callbackFlow {
         val yo = Nube.uid ?: run { trySend(emptyList()); close(); return@callbackFlow }
+        var version = 0
         val registro = db.collection(Colecciones.USUARIOS).document(yo).collection(Colecciones.AMIGOS)
             .orderBy("nombre")
-            .addSnapshotListener { consulta, _ -> trySend(consulta?.documents.orEmpty().mapNotNull(::jugador)) }
+            .addSnapshotListener { consulta, _ ->
+                val lista = consulta?.documents.orEmpty().mapNotNull(::jugador)
+                trySend(lista)
+                // Primero la lista de inmediato y luego, con las fotos de perfil de cada amigo.
+                val vez = ++version
+                launch { lista.conFotos().takeIf { vez == version }?.let { trySend(it) } }
+            }
         awaitClose { registro.remove() }
     }
 
@@ -209,6 +216,6 @@ class RepositorioAmigos : FuenteAmigos {
 
     private fun jugador(doc: DocumentSnapshot): JugadorEncontrado? {
         if (!doc.exists()) return null
-        return JugadorEncontrado(doc.id, doc.getString("nombre").orEmpty(), (doc.getLong("avatar") ?: 0).toInt())
+        return jugadorDe(doc)
     }
 }

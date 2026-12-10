@@ -17,7 +17,11 @@ enum class SolicitudInvalida(val mensaje: String) {
 }
 
 /** Jugador encontrado al buscar. */
-data class JugadorEncontrado(val uid: String, val nombre: String, val avatar: Int)
+/**
+ * Jugador encontrado al buscar. [foto] es su foto de perfil (miniatura JPEG en base64) si la puso: la ven
+ * todos los jugadores registrados; sin foto se muestra el personaje [avatar].
+ */
+data class JugadorEncontrado(val uid: String, val nombre: String, val avatar: Int, val foto: String? = null)
 
 object Solicitudes {
 

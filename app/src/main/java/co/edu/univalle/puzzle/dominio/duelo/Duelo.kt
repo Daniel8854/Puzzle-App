@@ -98,8 +98,6 @@ object ReglasDuelo {
 
     const val EMPATE = "empate"
 
-    fun ganadorPorAbandono(quienAbandona: Actor): Actor =
-        if (quienAbandona == Actor.RETADOR) Actor.RETADO else Actor.RETADOR
 }
 
 object TrofeosDuelo {

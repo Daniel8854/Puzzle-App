@@ -1,5 +1,7 @@
 package co.edu.univalle.puzzle.ui.pantallas.duelo
 
+import androidx.compose.ui.unit.sp
+import co.edu.univalle.puzzle.ui.tema.EmojiSobrio
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.size
@@ -43,6 +45,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.DialogoPuzzly
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,13 +70,14 @@ import co.edu.univalle.puzzle.motor.Puntaje
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.juego.PartidaViewModel
 import co.edu.univalle.puzzle.ui.juego.TableroPuzzle
+import co.edu.univalle.puzzle.ui.juego.rememberEfectos
 import co.edu.univalle.puzzle.ui.juego.formatoPuntos
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
 import co.edu.univalle.puzzle.ui.pantallas.partida.Herramienta
 
 /**
  * Partida del duelo (T-38, RF-25): el mismo tablero para los dos, con el límite de la dificultad,
- * pistas (máximo 2) y sin pausa ni reinicio; para salir está «Abandonar duelo» (08d). Al terminar
+ * pistas (3, 5 u 8 según el tamaño) y sin pausa ni reinicio; para salir está «Abandonar duelo» (08d). Al terminar
  * se ve la 27 · Esperando al rival hasta que llega el final.
  * T-39 (RF-27): la pantalla 08 muestra en vivo el avance y los puntos estimados del rival.
  */
@@ -100,17 +105,16 @@ fun PantallaPartidaDuelo(
     }
 
     if (confirmarAbandono) {
-        AlertDialog(
-            onDismissRequest = { confirmarAbandono = false },
-            title = { Text("¿Abandonar el duelo?") },
-            text = { Text("$nombreRival ganará por abandono") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmarAbandono = false
-                    vm.abandonar()
-                }) { Text("Abandonar duelo", color = RojoTexto) }
+        DialogoPuzzly(
+            titulo = "¿Abandonar el duelo?",
+            mensaje = "$nombreRival ganará por abandono",
+            icono = Iconos.Bandera, peligro = true,
+            textoConfirmar = "Abandonar duelo",
+            alConfirmar = {
+                confirmarAbandono = false
+                vm.abandonar()
             },
-            dismissButton = { TextButton(onClick = { confirmarAbandono = false }) { Text("Seguir jugando") } }
+            textoCancelar = "Seguir jugando", alCancelar = { confirmarAbandono = false }
         )
     }
 
@@ -145,6 +149,13 @@ private fun Tablero(
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val p = estado.partida
+    val efectos = rememberEfectos()
+    var movimientosAntes by remember { mutableStateOf(p.movimientos) }
+    var verOriginal by remember { mutableStateOf(false) }
+    LaunchedEffect(p.movimientos) {
+        if (p.movimientos > movimientosAntes) efectos.mover()
+        movimientosAntes = p.movimientos
+    }
     // Cada movimiento o pista se publica para el rival (RF-27).
     LaunchedEffect(p.movimientos, p.pistas) { duelo.avanzar(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, p.pistas) }
     val c = Puntaje.coeficientes(dificultad)
@@ -201,19 +212,35 @@ private fun Tablero(
                 "${formatoDecimal(c.porMovimiento)} por movimiento − ${c.porPista} por pista",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(8.dp)) {
-            TableroPuzzle(
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(8.dp)) {
+            val original = e.imagen
+            if (verOriginal && original != null) {
+                // RF-16 también en el duelo: mientras se mantiene presionada la vista previa se ve la imagen completa.
+                // El reloj del duelo sigue corriendo, así que mirar tiene su costo para los dos por igual.
+                androidx.compose.foundation.Image(
+                    original, "Imagen original", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                )
+            } else TableroPuzzle(
                 tablero = p.tablero,
-                alMover = vm::mover,
+                alMover = { posicion ->
+                    val antes = vm.partidaActual().movimientos
+                    vm.mover(posicion)
+                    val ahora = vm.partidaActual()
+                    if (ahora.movimientos == antes && !ahora.enPausa && !ahora.terminada) efectos.error()
+                },
                 imagen = e.imagen,
                 bloqueado = p.terminada,
                 pista = estado.pista,
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        e.imagen?.let { imagen ->
+            co.edu.univalle.puzzle.ui.pantallas.partida.VistaPrevia(imagen, alPresionar = { verOriginal = it })
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Herramienta(
-                "?", "Pista", "${Pistas.MAXIMO - p.pistas} · −${c.porPista} pts",
+                "?", "Pista", "${Pistas.maximo(p.tablero.tamano) - p.pistas} · −${c.porPista} pts",
                 habilitada = p.puedePedirPista && estado.pista == null,
                 colorIcono = NaranjaDuelo.copy(alpha = 0.25f),
                 alTocar = vm::pedirPista
@@ -226,7 +253,7 @@ private fun Tablero(
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, RojoDuelo),
             modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text("Abandonar duelo", color = RojoTexto, fontWeight = FontWeight.SemiBold) }
+        ) { Text("Abandonar duelo", color = rojoTexto(), fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -244,23 +271,25 @@ private fun MarcadorVs(
     alCerrar: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF2B2740)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(co.edu.univalle.puzzle.ui.tema.Morado, co.edu.univalle.puzzle.ui.tema.Rosa))).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = alCerrar) { Text("×", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+            TextButton(onClick = alCerrar, modifier = Modifier.size(48.dp)) {
+                androidx.compose.material3.Icon(co.edu.univalle.puzzle.ui.tema.Iconos.Cerrar, contentDescription = "Cerrar", tint = Color.White)
+            }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("DUELO EN VIVO · ${dificultad}×$dificultad · QUEDAN", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
                 Text(
                     formatoReloj(segundos),
-                    color = if (segundos <= 10) RojoDuelo else Color.White,
+                    color = if (segundos <= 10) Color(0xFFFFE08A) else Color.White,
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold
                 )
             }
             Box(Modifier.size(48.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            JugadorEnVivo(null, "Tú", mio, null, conexionPropia, Modifier.weight(1f))
+            JugadorEnVivo(miJugador(), "Tú", mio, null, conexionPropia, Modifier.weight(1f), esMio = true)
             Box(Modifier.size(36.dp).clip(CircleShape).background(NaranjaDuelo), contentAlignment = Alignment.Center) {
                 Text("VS", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
             }
@@ -277,7 +306,8 @@ private fun JugadorEnVivo(
     avance: AvanceDuelo,
     estimados: Int?,
     conexion: Conexion,
-    modifier: Modifier
+    modifier: Modifier,
+    esMio: Boolean = false
 ) {
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp),
@@ -291,7 +321,7 @@ private fun JugadorEnVivo(
         LinearProgressIndicator(
             progress = { avance.progreso },
             modifier = Modifier.fillMaxWidth(),
-            color = if (jugador == null) MaterialTheme.colorScheme.primary else VerdeDuelo,
+            color = if (esMio) MaterialTheme.colorScheme.primary else VerdeDuelo,
             trackColor = Color.White.copy(alpha = 0.2f)
         )
         if (estimados != null) {
@@ -316,7 +346,7 @@ private fun formatoDecimal(n: Double): String =
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Dato(valor: String, etiqueta: String) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(vertical = 12.dp),
+        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -335,11 +365,11 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
         Text("Esperando al rival", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("Duelo en vivo · ${Desafios.etiqueta(e.duelo?.dificultad ?: 4)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilaJugador(
-            null, "Tú",
+            miJugador(), "Tú",
             if (mio?.fin == FinPartida.COMPLETADA) "Completado · ${formatoPuntos(e.misPuntos)} pts" else "Sin completar · 0 pts",
-            "Terminado", VerdeTexto
+            "Terminado", verdeTexto()
         )
-        FilaJugador(e.rival, e.rival?.nombre ?: "Rival", "Jugando…", "Jugando", NaranjaTexto)
+        FilaJugador(e.rival, e.rival?.nombre ?: "Rival", "Jugando…", "Jugando", naranjaTexto())
         TarjetaDuelo {
             Text("$nombreRival aún puede superarte", fontWeight = FontWeight.Bold)
             Text(
@@ -348,7 +378,7 @@ private fun EsperandoRival(vm: PartidaDueloViewModel, e: EstadoPartidaDuelo, nom
             )
         }
         if (e.error != null) {
-            Text(e.error, color = RojoTexto)
+            Text(e.error, color = rojoTexto())
             BotonPrincipal("Reintentar", habilitado = true, alPulsar = vm::reintentar)
         } else if (e.fase == FaseDuelo.ENVIANDO) {
             // T-41: el envío se reintenta solo si falla la conexión.
@@ -381,7 +411,7 @@ private fun Final(
     val mio = e.mio(yo)
     val delRival = e.delRival(yo)
     val colorCabecera = when {
-        cancelado || e.validacion == EstadoValidacion.VALIDANDO -> MaterialTheme.colorScheme.onSurfaceVariant
+        cancelado || e.validacion == EstadoValidacion.VALIDANDO -> co.edu.univalle.puzzle.ui.tema.TextoSecundario
         e.validacion == EstadoValidacion.SIN_CONFIRMAR -> NaranjaTexto
         gane == true -> VerdeTexto
         gane == false -> RojoTexto
@@ -400,7 +430,7 @@ private fun Final(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                Text("🏆", style = MaterialTheme.typography.headlineMedium)
+                EmojiSobrio("🏆", 28.sp)
             }
             Text(
                 TituloResultado.para(d, yo, e.validacion, nombreRival),
@@ -415,7 +445,7 @@ private fun Final(
         val validando = e.validacion == EstadoValidacion.VALIDANDO
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TarjetaResultado(
-                null, "Tú", if (gane == true) "Ganador" else "Tú",
+                miJugador(), "Tú", if (gane == true) "Ganador" else "Tú",
                 if (validando) DesgloseDuelo.SIN_DATO else DesgloseDuelo.total(mio), gane == true, Modifier.weight(1f)
             )
             Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -434,7 +464,7 @@ private fun Final(
         // Estado · validación (T-41) o abandono (09d)
         val abandono = TituloResultado.abandono(d, yo, nombreRival)
         if (abandono != null) {
-            EstadoResultado("Abandono", abandono, RojoTexto, cargando = false)
+            EstadoResultado("Abandono", abandono, rojoTexto(), cargando = false)
         } else {
             EstadoResultado(e.validacion)
         }
@@ -446,7 +476,7 @@ private fun Final(
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold
             )
         }
-        e.error?.let { Text(it, color = RojoTexto) }
+        e.error?.let { Text(it, color = rojoTexto()) }
         // La revancha es para amigos (RF-31); contra un rival al azar se busca otro (T-44).
         if (!d.alAzar) {
             BotonPrincipal(
@@ -473,13 +503,13 @@ private fun TarjetaResultado(
     modifier: Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(if (ganador) VerdeDuelo.copy(alpha = 0.12f) else Color.White).padding(14.dp),
+        modifier.clip(RoundedCornerShape(18.dp)).background(if (ganador) VerdeDuelo.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface).padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 44.dp)
         Text(nombre, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) VerdeTexto else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) verdeTexto() else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(puntos, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("puntos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -487,7 +517,7 @@ private fun TarjetaResultado(
 
 @Composable
 private fun TablaDesglose(filas: List<FilaDesglose>, nombreRival: String) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
         FilaTabla("Criterio", null, "Tú", nombreRival, encabezado = true)
         filas.forEach { FilaTabla(it.criterio, it.regla, it.mio, it.delRival, total = it.criterio == "Total") }
     }
@@ -516,9 +546,9 @@ private fun FilaTabla(criterio: String, regla: String?, mio: String, delRival: S
 @Composable
 private fun EstadoResultado(validacion: EstadoValidacion) {
     when (validacion) {
-        EstadoValidacion.VALIDANDO -> EstadoResultado("Validando", "Comprobando los movimientos de ambos", NaranjaTexto, cargando = true)
-        EstadoValidacion.CONFIRMADO -> EstadoResultado("✓ Confirmado", "Validado por ambos teléfonos", VerdeTexto, cargando = false)
-        EstadoValidacion.SIN_CONFIRMAR -> EstadoResultado("Sin confirmar", "Falta la validación del rival", RojoTexto, cargando = false)
+        EstadoValidacion.VALIDANDO -> EstadoResultado("Validando", "Comprobando los movimientos de ambos", naranjaTexto(), cargando = true)
+        EstadoValidacion.CONFIRMADO -> EstadoResultado("✓ Confirmado", "Validado por ambos teléfonos", verdeTexto(), cargando = false)
+        EstadoValidacion.SIN_CONFIRMAR -> EstadoResultado("Sin confirmar", "Falta la validación del rival", rojoTexto(), cargando = false)
         EstadoValidacion.NO_APLICA -> Unit
     }
 }
@@ -542,7 +572,7 @@ private fun EstadoResultado(etiqueta: String, texto: String, color: Color, carga
 @Composable
 private fun FilaJugador(jugador: JugadorEncontrado?, nombre: String, detalle: String, estado: String, color: Color) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
