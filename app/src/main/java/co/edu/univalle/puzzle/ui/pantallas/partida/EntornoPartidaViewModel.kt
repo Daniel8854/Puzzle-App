@@ -58,6 +58,8 @@ data class EstadoEntornoPartida(
     val final: ResumenPartida? = null,
     /** Cuando deja de ser null, la pantalla abre la siguiente partida (T-32). */
     val siguiente: Jugada? = null,
+    /** Mientras se baja la imagen de «Siguiente puzzle» de la API. */
+    val preparandoSiguiente: Boolean = false,
     /** Sonidos, vibración y ayudas visuales de Configuración (T-61). */
     val preferencias: Preferencias = Preferencias()
 )
@@ -159,11 +161,16 @@ class EntornoPartidaViewModel(
         }
     }
 
-    /** «Siguiente puzzle»: mismo modo y dificultad, con otra imagen automática. */
+    /** «Siguiente puzzle»: mismo modo y dificultad, con otra imagen automática (de la API si hay conexión). */
     fun siguiente() {
+        if (_estado.value.preparandoSiguiente) return
+        _estado.update { it.copy(preparandoSiguiente = true) }
         viewModelScope.launch {
-            val imagen = runCatching { elegirSiguiente() }.getOrNull() ?: return@launch
-            _estado.update { it.copy(siguiente = Jugada(modo, dificultad, imagen)) }
+            val imagen = runCatching { elegirSiguiente() }.getOrNull()
+            _estado.update {
+                if (imagen == null) it.copy(preparandoSiguiente = false)
+                else it.copy(preparandoSiguiente = false, siguiente = Jugada(modo, dificultad, imagen))
+            }
         }
     }
 
@@ -174,6 +181,7 @@ class EntornoPartidaViewModel(
             viewModelFactory {
                 initializer {
                     val fuente = fuenteInicio(context)
+                    val catalogo = catalogoJuego(context)
                     val progreso = RepositorioProgreso(context.applicationContext)
                     val guardadas = object : PartidasGuardadas {
                         override suspend fun cargar() = progreso.partidaEnCurso()
@@ -181,14 +189,16 @@ class EntornoPartidaViewModel(
                     }
                     val preferencias = RepositorioPreferencias(context.applicationContext)
                     EntornoPartidaViewModel(
-                        imagenId, modo, dificultad, catalogoJuego(context), registroResultados(context),
+                        imagenId, modo, dificultad, catalogo, registroResultados(context),
                         continuar = continuar,
                         guardadas = guardadas,
                         tutorialVisto = { preferencias.de(SesionLocal.cuentaId.value).first().tutorialVisto },
                         marcarTutorialVisto = { preferencias.cambiar(SesionLocal.cuentaId.value, Opcion.TUTORIAL_VISTO, true) },
                         preferencias = preferencias.de(SesionLocal.cuentaId.value)
                     ) {
-                        ImagenAutomatica.elegir(fuente.imagenesDisponibles(), listOf(imagenId) + fuente.imagenesRecientes())
+                        val vistas = listOf(imagenId) + fuente.imagenesRecientes()
+                        // De la API; sin conexión o sin clave, una de las incluidas.
+                        catalogo.imagenAleatoriaEnLinea(vistas) ?: ImagenAutomatica.elegir(fuente.imagenesDisponibles(), vistas)
                     }
                 }
             }

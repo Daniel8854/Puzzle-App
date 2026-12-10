@@ -38,7 +38,7 @@ object ValidacionCruzada {
     fun valida(duelo: Duelo, r: ResultadoSubido?): Boolean {
         if (r == null) return true
         val nivel = Dificultad.entries.firstOrNull { it.tamano == duelo.dificultad } ?: return false
-        if (r.pistas !in 0..Pistas.MAXIMO) return false
+        if (r.pistas !in 0..Pistas.maximo(duelo.dificultad)) return false
         val v = Reproduccion.reproducir(duelo.dificultad, duelo.semilla, r.registro, r.tiempoMs, Partida.limiteContrarreloj(nivel))
         if (v !is Veredicto.Valida) return false
         val puntos = if (r.completada) Puntaje.calcular(duelo.dificultad, true, r.tiempoMs, r.movimientos, r.pistas) else 0

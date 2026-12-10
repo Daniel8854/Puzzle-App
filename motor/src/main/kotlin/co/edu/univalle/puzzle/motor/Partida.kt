@@ -68,8 +68,8 @@ data class Partida(
         return if (nuevo.estaResuelto()) movida.terminar(FinPartida.COMPLETADA, movida.tiempoMs(ahoraMs)) else movida
     }
 
-    /** Quedan pistas por usar en esta partida (máximo 2, RF-15). */
-    val puedePedirPista: Boolean get() = !terminada && !enPausa && pistas < Pistas.MAXIMO
+    /** Quedan pistas por usar en esta partida (3, 5 u 8 según el tamaño, RF-15). */
+    val puedePedirPista: Boolean get() = !terminada && !enPausa && pistas < Pistas.maximo(tablero.tamano)
 
     /** Cuenta una pista usada; cada una se descuenta del puntaje (SRS 3.2.3). */
     fun usarPista(): Partida = if (puedePedirPista) copy(pistas = pistas + 1) else this
@@ -91,9 +91,9 @@ data class Partida(
             Partida(tablero = tablero, limiteMs = limiteMs, desdeMs = ahoraMs)
 
         fun limiteContrarreloj(dificultad: Dificultad): Long = when (dificultad) {
-            Dificultad.FACIL -> 3 * 60_000L
-            Dificultad.MEDIO -> 6 * 60_000L
-            Dificultad.DIFICIL -> 12 * 60_000L
+            Dificultad.FACIL -> 5 * 60_000L
+            Dificultad.MEDIO -> 10 * 60_000L
+            Dificultad.DIFICIL -> 15 * 60_000L
         }
     }
 }

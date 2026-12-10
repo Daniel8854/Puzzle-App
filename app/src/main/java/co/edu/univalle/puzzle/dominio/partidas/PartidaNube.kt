@@ -76,7 +76,7 @@ object ValidacionPartida {
             return Validacion.Rechazada(NoSube.NO_CUENTA)
         }
         val nivel = Dificultad.entries.firstOrNull { it.tamano == dificultad } ?: return Validacion.Rechazada(NoSube.INVALIDA)
-        if (pistas !in 0..Pistas.MAXIMO) return Validacion.Rechazada(NoSube.INVALIDA)
+        if (pistas !in 0..Pistas.maximo(dificultad)) return Validacion.Rechazada(NoSube.INVALIDA)
         val limite = if (modo == "contrarreloj") Partida.limiteContrarreloj(nivel) else null
         return when (val v = Reproduccion.reproducir(dificultad, semilla, registro, tiempoMs, limite)) {
             is Veredicto.Invalida -> Validacion.Rechazada(NoSube.INVALIDA, v.motivo)

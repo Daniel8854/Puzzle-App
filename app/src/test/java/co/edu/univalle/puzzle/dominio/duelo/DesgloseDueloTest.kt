@@ -5,9 +5,9 @@ import org.junit.Test
 
 /** T-42 (RF-30, SRS 3.2.3): la tabla «Así se calcularon los puntos» y la cabecera de la pantalla 09. */
 class DesgloseDueloTest {
-    // 4×4: 2000 − 1·72 s − 1,5·48 mov = 1856; 2000 − 90 − 1,5·41 = 1848 (1848,5 hacia abajo).
-    private val mio = ResultadoSubido(true, 48, 72_000, 0, 1856, "")
-    private val rival = ResultadoSubido(true, 41, 90_000, 0, 1848, "")
+    // 4×4: 2000 − 0,5·72 s − 1,5·48 mov = 1892; 2000 − 45 − 1,5·41 = 1893 (1893,5 hacia abajo).
+    private val mio = ResultadoSubido(true, 48, 72_000, 0, 1892, "")
+    private val rival = ResultadoSubido(true, 41, 90_000, 0, 1893, "")
     private val duelo = Duelo("d1", "ana", "luis", EstadoDuelo.FINALIZADO, 4, "img", 7, 0, MotivoDuelo.VICTORIA, "ana")
 
     @Test
@@ -15,10 +15,10 @@ class DesgloseDueloTest {
         val f = DesgloseDuelo.filas(4, mio, rival)
         assertEquals(listOf("Base", "Tiempo", "Movimientos", "Pistas", "Total"), f.map { it.criterio })
         assertEquals(FilaDesglose("Base", null, "2000", "2000"), f[0])
-        assertEquals(FilaDesglose("Tiempo", "1 pts/seg", "01:12 −72", "01:30 −90"), f[1])
+        assertEquals(FilaDesglose("Tiempo", "0,5 pts/seg", "01:12 −36", "01:30 −45"), f[1])
         assertEquals(FilaDesglose("Movimientos", "1,5 pts/mov", "48 −72", "41 −61"), f[2])
         assertEquals(FilaDesglose("Pistas", "100 pts/pista", "0", "0"), f[3])
-        assertEquals(FilaDesglose("Total", null, "1.856", "1.848"), f[4])
+        assertEquals(FilaDesglose("Total", null, "1.892", "1.893"), f[4])
     }
 
     @Test

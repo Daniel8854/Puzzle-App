@@ -74,7 +74,7 @@ class ValidacionPartidaTest {
             Validacion.Rechazada(NoSube.INVALIDA, MotivoInvalida.TIEMPO_FINAL_INCOHERENTE),
             validar(registroYTiempo = registro to tiempo, tiempoMs = tiempo + 5)
         )
-        assertEquals(NoSube.INVALIDA, (validar(pistas = 3) as Validacion.Rechazada).motivo)
+        assertEquals(NoSube.INVALIDA, (validar(pistas = 9) as Validacion.Rechazada).motivo)
     }
 
     @Test

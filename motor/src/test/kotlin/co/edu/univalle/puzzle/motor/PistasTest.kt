@@ -56,13 +56,20 @@ class PistasTest {
     }
 
     @Test
-    fun `maximo dos pistas por partida y no en pausa`() {
+    fun `maximo de pistas segun el tamano y no en pausa`() {
+        assertEquals(3, Pistas.maximo(3))
+        assertEquals(5, Pistas.maximo(4))
+        assertEquals(8, Pistas.maximo(5))
         var p = Partida.nueva(Mezcla.mezclar(3, 2L), 0)
-        p = p.usarPista().usarPista()
-        assertEquals(2, p.pistas)
+        repeat(3) { p = p.usarPista() }
+        assertEquals(3, p.pistas)
         assertFalse(p.puedePedirPista)
-        assertEquals(2, p.usarPista().pistas)
+        assertEquals(3, p.usarPista().pistas)
         assertFalse(Partida.nueva(Mezcla.mezclar(3, 2L), 0).pausar(10).puedePedirPista)
-        assertEquals(2, p.mover(p.tablero.posicionesMovibles().first(), 100).pistas)
+        assertEquals(3, p.mover(p.tablero.posicionesMovibles().first(), 100).pistas)
+        var grande = Partida.nueva(Mezcla.mezclar(4, 2L), 0)
+        repeat(5) { grande = grande.usarPista() }
+        assertFalse(grande.puedePedirPista)
+        assertEquals(5, grande.pistas)
     }
 }

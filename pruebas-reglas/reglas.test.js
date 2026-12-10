@@ -305,12 +305,12 @@ function mesColombia(ms) {
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
 }
 
-/** 3×3 en 90 s, 3 movimientos y 1 pista: 1000 − 135 − 6 − 50 = 809 puntos. */
+/** 3×3 en 90 s, 3 movimientos y 1 pista: 1000 − 45 − 6 − 50 = 899 puntos. */
 function partida(cambios = {}) {
   const jugadaEn = Date.now() - 60000;
   return {
     uid: 'bob', modo: 'clasico', dificultad: 3, imagenId: 'montanas', semilla: 42,
-    registro: '5@1000;4@2000;7@90000', movimientos: 3, tiempoMs: 90000, pistas: 1, puntos: 809,
+    registro: '5@1000;4@2000;7@90000', movimientos: 3, tiempoMs: 90000, pistas: 1, puntos: 899,
     temporada: mesColombia(jugadaEn), jugadaEn, subidaEn: serverTimestamp(), ...cambios,
   };
 }
@@ -325,20 +325,20 @@ test('una partida que cuadra se sube con su id y no se puede cambiar', async () 
 });
 
 test('los puntos deben salir de la fórmula (RNF-16)', async () => {
-  await assertFails(subir(bob(), partida({ puntos: 810 })));
+  await assertFails(subir(bob(), partida({ puntos: 900 })));
   await assertFails(subir(bob(), partida({ puntos: 5000 })));
-  // 4×4 en 72 s con 48 movimientos y sin pistas: 2000 − 72 − 72 = 1856.
+  // 4×4 en 72 s con 48 movimientos y sin pistas: 2000 − 36 − 72 = 1892.
   await assertSucceeds(subir(bob(), partida({
-    dificultad: 4, movimientos: 2, registro: '1@500;2@72000', tiempoMs: 72000, pistas: 0, puntos: 2000 - 72 - 3,
+    dificultad: 4, movimientos: 2, registro: '1@500;2@72000', tiempoMs: 72000, pistas: 0, puntos: 2000 - 36 - 3,
   })));
 });
 
 test('se rechazan partidas imposibles: muy rápidas, fuera del límite o con registro que no cuadra', async () => {
   await assertFails(subir(bob(), partida({ registro: '5@40;4@80;7@100', tiempoMs: 100, puntos: 1000 - 0 - 6 - 50 })));
-  await assertFails(subir(bob(), partida({ modo: 'contrarreloj', registro: '5@1000;4@2000;7@200000', tiempoMs: 200000, puntos: 644 })));
+  await assertFails(subir(bob(), partida({ modo: 'contrarreloj', registro: '5@1000;4@2000;7@400000', tiempoMs: 400000, puntos: 344 })));
   await assertFails(subir(bob(), partida({ registro: '5@1000;7@90000' })));
   await assertFails(subir(bob(), partida({ registro: '5@1000;4@2000;7@80000' })));
-  await assertFails(subir(bob(), partida({ pistas: 3, puntos: 709 })));
+  await assertFails(subir(bob(), partida({ pistas: 4, puntos: 659 })));
 });
 
 test('no cuentan fotos propias, partidas de otro, ni temporadas o fechas que no corresponden', async () => {
@@ -358,11 +358,11 @@ test('no cuentan fotos propias, partidas de otro, ni temporadas o fechas que no 
 function dueloEnCurso(hace = 60000) {
   return dueloAntiguo('en_curso', hace);
 }
-/** 4×4 completado: 2000 − 1·s − 1,5·mov − 100·pistas. */
+/** 4×4 completado: 2000 − 0,5·s − 1,5·mov − 100·pistas. */
 function resultado(tiempoMs, movimientos = 2, cambios = {}) {
   const registro = movimientos === 0 ? '' : Array.from({ length: movimientos }, (_, i) => `1@${i === movimientos - 1 ? tiempoMs : 100 * (i + 1)}`).join(';');
   const completada = cambios.completada ?? true;
-  const puntos = completada ? Math.max(0, Math.floor(2000 - tiempoMs / 1000 - 1.5 * movimientos - 100 * (cambios.pistas ?? 0))) : 0;
+  const puntos = completada ? Math.max(0, Math.floor(2000 - 0.5 * tiempoMs / 1000 - 1.5 * movimientos - 100 * (cambios.pistas ?? 0))) : 0;
   return { completada, movimientos, tiempoMs, pistas: 0, puntos, registro, subidoEn: serverTimestamp(), ...cambios };
 }
 const subirResultado = (db, uid, r) => setDoc(doc(db, `duelos/d1/resultados/${uid}`), r);
@@ -377,7 +377,7 @@ test('cada jugador sube un resultado válido una sola vez y solo los dos lo ven'
   await dueloEnCurso();
   await assertFails(subirResultado(alicia(), 'alicia', resultado(72000, 2, { puntos: 1999 })));
   await assertFails(subirResultado(alicia(), 'bob', resultado(72000)));
-  await assertFails(subirResultado(alicia(), 'alicia', resultado(400000)));
+  await assertFails(subirResultado(alicia(), 'alicia', resultado(700000)));
   await assertSucceeds(subirResultado(alicia(), 'alicia', resultado(72000)));
   await assertFails(subirResultado(alicia(), 'alicia', resultado(50000)));
   await assertSucceeds(getDoc(doc(bob(), 'duelos/d1/resultados/alicia')));
@@ -417,7 +417,7 @@ test('sin el resultado del rival solo se cierra cuando se acaba el tiempo', asyn
   await dueloEnCurso();
   await subirResultado(alicia(), 'alicia', resultado(72000));
   await assertFails(cerrar(alicia(), 'alicia', 'victoria'));
-  await dueloEnCurso(360000 + 16000);
+  await dueloEnCurso(600000 + 16000);
   await assertSucceeds(cerrar(alicia(), 'alicia', 'victoria'));
 });
 
@@ -456,8 +456,8 @@ test('el avance tiene que ser posible: piezas, total del tablero, tiempo, pistas
   await dueloEnCurso();
   await assertFails(publicar(alicia(), 'alicia', avance({ piezas: 16 })));
   await assertFails(publicar(alicia(), 'alicia', avance({ total: 8 })));
-  await assertFails(publicar(alicia(), 'alicia', avance({ tiempoMs: 400000 })));
-  await assertFails(publicar(alicia(), 'alicia', avance({ pistas: 3 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ tiempoMs: 700000 })));
+  await assertFails(publicar(alicia(), 'alicia', avance({ pistas: 6 })));
   await assertFails(publicar(alicia(), 'alicia', avance({ latido: Timestamp.fromMillis(Date.now() - 60000) })));
   await assertFails(publicar(alicia(), 'alicia', avance({ trofeos: 30 })));
 });
@@ -716,20 +716,20 @@ function partidaConTotal(db, p, puntos, trofeos = 0, temporada = p.temporada) {
 test('los puntos de cada partida se suman a la temporada una sola vez', async () => {
   const p1 = partida();
   await assertFails(partidaConTotal(bob(), p1, 900));
-  await assertSucceeds(partidaConTotal(bob(), p1, 809));
+  await assertSucceeds(partidaConTotal(bob(), p1, 899));
   const p2 = partida({ jugadaEn: p1.jugadaEn + 1 });
-  await assertSucceeds(partidaConTotal(bob(), p2, 1618));
+  await assertSucceeds(partidaConTotal(bob(), p2, 1798));
   // Volver a sumar la misma partida sin crearla no vale.
-  await assertFails(setDoc(doc(bob(), `temporadas/${p1.temporada}/jugadores/bob`), total(2427, 0, `partida:bob_${p2.jugadaEn}`)));
+  await assertFails(setDoc(doc(bob(), `temporadas/${p1.temporada}/jugadores/bob`), total(2697, 0, `partida:bob_${p2.jugadaEn}`)));
   await assertSucceeds(getDoc(doc(alicia(), `temporadas/${p1.temporada}/jugadores/bob`)));
 });
 
 test('no se suma a otra temporada ni al total de otro jugador', async () => {
   const p = partida();
-  await assertFails(partidaConTotal(bob(), p, 809, 0, '2020-01'));
+  await assertFails(partidaConTotal(bob(), p, 899, 0, '2020-01'));
   const deAlicia = alicia();
   const lote = writeBatch(deAlicia);
-  lote.set(doc(deAlicia, `temporadas/${p.temporada}/jugadores/bob`), total(809, 0, `partida:bob_${p.jugadaEn}`));
+  lote.set(doc(deAlicia, `temporadas/${p.temporada}/jugadores/bob`), total(899, 0, `partida:bob_${p.jugadaEn}`));
   await assertFails(lote.commit());
   // Sin partida no hay suma.
   await assertFails(setDoc(doc(bob(), `temporadas/${p.temporada}/jugadores/bob`), total(10, 0, 'partida:bob_1')));
@@ -781,7 +781,7 @@ test('una temporada cerrada no recibe partidas ni trofeos, pero se puede consult
   // Una partida del mes pasado que se sube hoy ya no suma.
   const mesPasado = Date.now() - 40 * 24 * 3600 * 1000;
   const vieja = partida({ jugadaEn: mesPasado, temporada: mesColombia(mesPasado) });
-  await assertFails(partidaConTotal(bob(), vieja, 809));
+  await assertFails(partidaConTotal(bob(), vieja, 899));
   await assertFails(subir(bob(), vieja));
   // Lo archivado se sigue leyendo como temporada anterior.
   await entorno.withSecurityRulesDisabled((ctx) => setDoc(

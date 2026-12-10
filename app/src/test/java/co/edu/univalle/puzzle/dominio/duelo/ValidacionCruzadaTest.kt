@@ -38,9 +38,9 @@ class ValidacionCruzadaTest {
         assertFalse(ValidacionCruzada.valida(duelo, r.copy(movimientos = 2)))
         assertFalse(ValidacionCruzada.valida(duelo, r.copy(puntos = 900)))
         assertFalse(ValidacionCruzada.valida(duelo, r.copy(completada = true, puntos = Puntaje.calcular(3, true, 5_000, 1, 0))))
-        assertFalse(ValidacionCruzada.valida(duelo, r.copy(pistas = 3)))
+        assertFalse(ValidacionCruzada.valida(duelo, r.copy(pistas = 9)))
         assertFalse(ValidacionCruzada.valida(duelo, r.copy(registro = "basura")))
-        assertFalse(ValidacionCruzada.valida(duelo, r.copy(tiempoMs = 200_000)))
+        assertFalse(ValidacionCruzada.valida(duelo, r.copy(tiempoMs = 400_000)))
     }
 
     @Test

@@ -41,7 +41,7 @@ class ProgresoInvitadoTest {
     fun `cada partida se guarda con sus puntos y las de foto propia quedan marcadas (T-32)`() {
         val r = ResultadoPartida(FinPartida.COMPLETADA, 60, 90_000, 8, 8, pistas = 1)
         val catalogo = resultadoLocal("uid", "clasico", 3, r, ahoraMs = 1, imagenId = "montanas")
-        assertEquals(695, catalogo.puntos)
+        assertEquals(785, catalogo.puntos)
         assertEquals(1, catalogo.pistas)
         assertFalse(catalogo.fotoPropia)
         assertTrue(resultadoLocal("uid", "clasico", 3, r, ahoraMs = 1, imagenId = "${PREFIJO_FOTO}7").fotoPropia)
