@@ -148,13 +148,15 @@ service cloud.firestore {
     // Misma fórmula y mismo orden de operaciones que Puntaje.kt, para dar el mismo número.
     function puntosDe(d, tiempoMs, movimientos, pistas) {
       let base = d == 3 ? 1000 : (d == 4 ? 2000 : 3000);
-      let porSegundo = d == 3 ? 1.5 : (d == 4 ? 1.0 : 0.5);
+      let porSegundo = 0.5;
       let porMovimiento = d == 3 ? 2.0 : (d == 4 ? 1.5 : 1.0);
       let porPista = d == 3 ? 50 : (d == 4 ? 100 : 150);
       let bruto = base - porSegundo * (tiempoMs / 1000.0) - porMovimiento * movimientos - porPista * pistas;
       return bruto > 0 ? math.floor(bruto) : 0;
     }
-    function limiteContrarreloj(d) { return d == 3 ? 180000 : (d == 4 ? 360000 : 720000); }
+    function limiteContrarreloj(d) { return d == 3 ? 300000 : (d == 4 ? 600000 : 900000); }
+    // Pistas permitidas por partida (RF-15): 3 en 3×3, 5 en 4×4 y 8 en 5×5; igual que Pistas.maximo en el motor.
+    function maximoPistas(d) { return d == 3 ? 3 : (d == 4 ? 5 : 8); }
     // Registro «pos@ms;pos@ms;…»: una entrada por movimiento y la última en el tiempo final.
     function registroCuadra(p) {
       let jugadas = p.registro.split(';');
@@ -319,7 +321,7 @@ service cloud.firestore {
             && a.piezas is int && a.piezas >= 0 && a.piezas <= a.total
             && a.movimientos is int && a.movimientos >= 0
             && a.tiempoMs is int && a.tiempoMs >= 0 && a.tiempoMs <= limiteContrarreloj(d.dificultad)
-            && a.pistas is int && a.pistas >= 0 && a.pistas <= 2
+            && a.pistas is int && a.pistas >= 0 && a.pistas <= maximoPistas(d.dificultad)
             && a.latido == request.time;
         }
         allow read: if conSesion()
@@ -363,7 +365,7 @@ service cloud.firestore {
             && r.movimientos is int && r.movimientos >= 0
             && r.tiempoMs is int && r.tiempoMs >= r.movimientos * 50
             && r.tiempoMs <= limiteContrarreloj(d.dificultad)
-            && r.pistas is int && r.pistas >= 0 && r.pistas <= 2
+            && r.pistas is int && r.pistas >= 0 && r.pistas <= maximoPistas(d.dificultad)
             && r.registro is string
             && (r.movimientos == 0
                   ? (r.registro == '' && !r.completada)
@@ -403,7 +405,7 @@ service cloud.firestore {
         && p.movimientos is int && p.movimientos >= 1
         && p.tiempoMs is int && p.tiempoMs >= p.movimientos * 50
         && (p.modo == 'clasico' || p.tiempoMs <= limiteContrarreloj(p.dificultad))
-        && p.pistas is int && p.pistas >= 0 && p.pistas <= 2
+        && p.pistas is int && p.pistas >= 0 && p.pistas <= maximoPistas(p.dificultad)
         && p.registro is string && registroCuadra(p)
         && p.puntos == puntosDe(p.dificultad, p.tiempoMs, p.movimientos, p.pistas)
         // Se jugó antes de subirla y en el mes de su temporada.
@@ -479,14 +481,6 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if conSesion() && jugador == request.auth.uid;
       }
-    }
-
-    // Borrar la cuenta (T-20) busca sus totales y marcas en todas las temporadas.
-    match /{ruta=**}/jugadores/{jugador} {
-      allow read: if conSesion() && resource.data.uid == request.auth.uid;
-    }
-    match /{ruta=**}/contados/{duelo} {
-      allow read: if conSesion() && resource.data.uid == request.auth.uid;
     }
 
     // Búsquedas de rival al azar (T-44, RF-32). Solo dicen quién busca y en qué dificultad. Cada uno

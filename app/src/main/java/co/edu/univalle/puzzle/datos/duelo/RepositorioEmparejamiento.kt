@@ -5,7 +5,6 @@ import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
 import co.edu.univalle.puzzle.dominio.duelo.Busqueda
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
-import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Query
@@ -40,7 +39,7 @@ class RepositorioEmparejamiento(
 
     override suspend fun emparejar(rival: String, dificultad: Int): String? {
         val yo = Nube.uid ?: error("Sin sesión")
-        val imagen = ImagenAutomatica.elegir(catalogo.todas().map { it.id }, emptyList(), aleatorio) ?: error("Sin imágenes")
+        val imagen = catalogo.imagenAleatoriaParaDuelo(aleatorio)
         val semilla = aleatorio.nextLong()
         val duelo = db.collection(Colecciones.DUELOS).document()
         val suya = busquedas.document(rival)

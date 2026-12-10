@@ -39,17 +39,6 @@ class CatalogoTest {
     }
 
     @Test
-    fun `al combinar no se repiten imagenes y gana la copia local`() {
-        val r = ImagenCatalogo.combinar(
-            listOf(imagen("a", Ubicacion.INCLUIDA)),
-            listOf(imagen("b", Ubicacion.DESCARGADA)),
-            listOf(imagen("b", Ubicacion.EN_LA_NUBE), imagen("c", Ubicacion.EN_LA_NUBE))
-        )
-        assertEquals(listOf("a", "b", "c"), r.map { it.id })
-        assertEquals(Ubicacion.DESCARGADA, r[1].ubicacion)
-    }
-
-    @Test
     fun `sin conexion solo sirven las incluidas y descargadas (RNF-13)`() {
         assertTrue(imagen("a", Ubicacion.INCLUIDA).disponibleSinConexion)
         assertTrue(imagen("a", Ubicacion.DESCARGADA).disponibleSinConexion)

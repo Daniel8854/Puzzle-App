@@ -44,8 +44,8 @@ class TamanoTactilTest {
         regla.setContent {
             PuzzleTheme {
                 Column {
-                    EncabezadoAcceso("Título", "Subtítulo") {}
-                    SelectorAvatar(0, 'A') {}
+                    EncabezadoAcceso("Título", "Subtítulo")
+                    SelectorAvatar(0) {}
                     CasillaAcceso("Acepto", marcada = false, alCambiar = {})
                     BotonPrincipal("Principal", habilitado = true) {}
                     BotonSecundario("Secundario") {}

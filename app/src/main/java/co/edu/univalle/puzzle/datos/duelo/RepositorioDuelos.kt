@@ -1,5 +1,7 @@
 package co.edu.univalle.puzzle.datos.duelo
 
+import co.edu.univalle.puzzle.datos.amigos.conFotos
+import co.edu.univalle.puzzle.datos.amigos.jugadorDe
 import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
@@ -9,11 +11,11 @@ import co.edu.univalle.puzzle.dominio.duelo.Duelo
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.MotivoDuelo
 import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
-import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -31,6 +33,9 @@ interface FuenteDuelos {
     suspend fun jugador(uid: String): JugadorEncontrado?
     /** Crea el desafío con imagen y semilla automáticas (RF-25); devuelve su id. */
     suspend fun crear(retado: String, dificultad: Int): String
+
+    /** Igual que arriba, pero con la imagen que eligió el retador; null = automática. */
+    suspend fun crear(retado: String, dificultad: Int, imagenId: String?): String = crear(retado, dificultad)
     suspend fun cambiar(duelo: Duelo, estado: EstadoDuelo, motivo: MotivoDuelo? = null)
 
     /** Avance en vivo de un jugador del duelo (T-39, RF-27); null mientras no publica nada. */
@@ -86,23 +91,29 @@ class RepositorioDuelos(
 
     override fun amigos(): Flow<List<JugadorEncontrado>> = callbackFlow {
         val yo = Nube.uid ?: run { trySend(emptyList()); close(); return@callbackFlow }
+        var version = 0
         val registro = db.collection(Colecciones.USUARIOS).document(yo).collection(Colecciones.AMIGOS)
             .orderBy("nombre")
             .addSnapshotListener { c, _ ->
-                trySend(c?.documents.orEmpty().map { JugadorEncontrado(it.id, it.getString("nombre").orEmpty(), (it.getLong("avatar") ?: 0).toInt()) })
+                val lista = c?.documents.orEmpty().map { JugadorEncontrado(it.id, it.getString("nombre").orEmpty(), (it.getLong("avatar") ?: 0).toInt()) }
+                trySend(lista)
+                val vez = ++version
+                launch { lista.conFotos().takeIf { vez == version }?.let { trySend(it) } }
             }
         awaitClose { registro.remove() }
     }
 
     override suspend fun jugador(uid: String): JugadorEncontrado? = runCatching {
-        val d = db.collection(Colecciones.USUARIOS).document(uid).get().await()
-        JugadorEncontrado(uid, d.getString("nombre").orEmpty(), (d.getLong("avatar") ?: 0).toInt())
+        jugadorDe(db.collection(Colecciones.USUARIOS).document(uid).get().await())
     }.getOrNull()
 
-    override suspend fun crear(retado: String, dificultad: Int): String {
+    override suspend fun crear(retado: String, dificultad: Int): String = crear(retado, dificultad, null)
+
+    override suspend fun crear(retado: String, dificultad: Int, imagenId: String?): String {
         val yo = Nube.uid ?: error("Sin sesión")
-        val imagenes = catalogo.todas().map { it.id }
-        val imagen = ImagenAutomatica.elegir(imagenes, emptyList(), aleatorio) ?: error("Sin imágenes")
+        // Las fotos propias nunca viajan en un duelo (RNF-15): solo incluidas o de Pixabay.
+        require(imagenId == null || !imagenId.startsWith("foto:")) { "Una foto propia no puede usarse en un duelo" }
+        val imagen = imagenId ?: catalogo.imagenAleatoriaParaDuelo(aleatorio)
         val ref = coleccion.document()
         ref.set(
             mapOf(

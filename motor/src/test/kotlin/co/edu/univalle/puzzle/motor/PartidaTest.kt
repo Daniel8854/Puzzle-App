@@ -75,9 +75,9 @@ class PartidaTest {
 
     @Test
     fun `limites de contrarreloj por dificultad`() {
-        assertEquals(180_000L, Partida.limiteContrarreloj(Dificultad.FACIL))
-        assertEquals(360_000L, Partida.limiteContrarreloj(Dificultad.MEDIO))
-        assertEquals(720_000L, Partida.limiteContrarreloj(Dificultad.DIFICIL))
+        assertEquals(300_000L, Partida.limiteContrarreloj(Dificultad.FACIL))
+        assertEquals(600_000L, Partida.limiteContrarreloj(Dificultad.MEDIO))
+        assertEquals(900_000L, Partida.limiteContrarreloj(Dificultad.DIFICIL))
     }
 
     @Test

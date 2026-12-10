@@ -32,6 +32,27 @@ class BienvenidaViewModelTest {
     }
 
     @Test
+    fun `con la sesion abierta el splash va directo a Inicio aunque no se haya visto la bienvenida`() = runTest(despachador) {
+        val vm = SplashViewModel(AlmacenFalso(vista = false), haySesion = { true })
+        advanceUntilIdle()
+        assertEquals(DestinoInicial.INICIO, vm.destino.value)
+    }
+
+    @Test
+    fun `si se eligio jugar como invitado el splash va a Inicio sin pasar por el login`() = runTest(despachador) {
+        val vm = SplashViewModel(AlmacenFalso(vista = true), eraInvitado = { true })
+        advanceUntilIdle()
+        assertEquals(DestinoInicial.INICIO, vm.destino.value)
+    }
+
+    @Test
+    fun `si revisar la sesion falla el splash sigue al acceso`() = runTest(despachador) {
+        val vm = SplashViewModel(AlmacenFalso(vista = true), haySesion = { error("sin Firebase") })
+        advanceUntilIdle()
+        assertEquals(DestinoInicial.ACCESO, vm.destino.value)
+    }
+
+    @Test
     fun `en la primera apertura el splash lleva a la bienvenida`() = runTest(despachador) {
         val vm = SplashViewModel(AlmacenFalso(vista = false))
         assertNull(vm.destino.value)

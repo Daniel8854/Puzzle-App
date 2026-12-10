@@ -2,8 +2,6 @@ package co.edu.univalle.puzzle.dominio.progreso
 
 import co.edu.univalle.puzzle.dominio.ranking.Temporada
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -35,7 +33,6 @@ class RachaTest {
     fun `si jugaste ayer y aun no hoy la racha sigue`() {
         val fechas = listOf(col(3, 8), col(4, 21))
         assertEquals(2, Racha.dias(fechas, col(5, 8)))
-        assertFalse(Racha.jugoHoy(fechas, col(5, 8)))
     }
 
     @Test
@@ -55,8 +52,6 @@ class RachaTest {
         // 23:30 del 4 en Colombia ya es el 5 en UTC, pero cuenta como día 4.
         val fechas = listOf(col(4, 23) + 30 * 60_000)
         assertEquals(1, Racha.dias(fechas, col(5, 1)))
-        assertTrue(Racha.jugoHoy(fechas, col(4, 23) + 50 * 60_000))
-        assertFalse(Racha.jugoHoy(fechas, col(5, 0) + 60_000))
     }
 
     @Test

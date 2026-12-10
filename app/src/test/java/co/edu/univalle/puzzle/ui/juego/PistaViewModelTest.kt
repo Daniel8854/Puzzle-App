@@ -15,7 +15,7 @@ import org.junit.Test
 class PistaViewModelTest {
 
     @Test
-    fun `la pista resalta una pieza movible, se apaga al mover y solo hay dos`() = runTest {
+    fun `la pista resalta una pieza movible, se apaga al mover y en 3×3 solo hay tres`() = runTest {
         val mezclado = TableroInicial.generar(3, 4L)
         var ahora = 0L
         val vm = PartidaViewModel(mezclado.tablero, null, reloj = { ahora }, escopoReloj = TestScope(), mezclado = mezclado)
@@ -37,7 +37,10 @@ class PistaViewModelTest {
         ahora = 2_000
         vm.mover(vm.estado.value.pista!!)
         vm.pedirPista()
-        assertEquals(2, vm.estado.value.partida.pistas)
+        ahora = 3_000
+        vm.mover(vm.estado.value.pista!!)
+        vm.pedirPista()
+        assertEquals(3, vm.estado.value.partida.pistas)
         assertNull(vm.estado.value.pista)
     }
 

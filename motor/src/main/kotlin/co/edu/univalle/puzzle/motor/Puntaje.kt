@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.motor
 
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /** Coeficientes de la fórmula de puntaje para una dificultad (SRS 3.2.3, valores propuestos). */
@@ -15,8 +16,8 @@ data class Coeficientes(val base: Int, val porSegundo: Double, val porMovimiento
 object Puntaje {
 
     fun coeficientes(tamano: Int): Coeficientes = when (tamano) {
-        3 -> Coeficientes(base = 1000, porSegundo = 1.5, porMovimiento = 2.0, porPista = 50)
-        4 -> Coeficientes(base = 2000, porSegundo = 1.0, porMovimiento = 1.5, porPista = 100)
+        3 -> Coeficientes(base = 1000, porSegundo = 0.5, porMovimiento = 2.0, porPista = 50)
+        4 -> Coeficientes(base = 2000, porSegundo = 0.5, porMovimiento = 1.5, porPista = 100)
         5 -> Coeficientes(base = 3000, porSegundo = 0.5, porMovimiento = 1.0, porPista = 150)
         else -> throw IllegalArgumentException("No hay puntaje para $tamano×$tamano")
     }
@@ -26,6 +27,21 @@ object Puntaje {
         val c = coeficientes(tamano)
         val puntos = c.base - c.porSegundo * (tiempoMs / 1000.0) - c.porMovimiento * movimientos - c.porPista * pistas
         return maxOf(0, floor(puntos).toInt())
+    }
+
+    /**
+     * Cómo se llegó al puntaje, para mostrarlo: Base − tiempo − movimientos − pistas = Total. El tiempo
+     * absorbe el redondeo, así que las cuatro cifras siempre suman exactamente el total.
+     */
+    data class Desglose(val base: Int, val tiempo: Int, val movimientos: Int, val pistas: Int, val total: Int)
+
+    fun desglose(tamano: Int, completada: Boolean, tiempoMs: Long, movimientos: Int, pistas: Int): Desglose {
+        val c = coeficientes(tamano)
+        val total = calcular(tamano, completada, tiempoMs, movimientos, pistas)
+        val porMovimientos = ceil(c.porMovimiento * movimientos).toInt()
+        val porPistas = c.porPista * pistas
+        val porTiempo = (c.base - porMovimientos - porPistas - total).coerceAtLeast(0)
+        return Desglose(c.base, porTiempo, porMovimientos, porPistas, total)
     }
 
     fun de(tamano: Int, resultado: ResultadoPartida): Int = calcular(

@@ -54,7 +54,7 @@ class DesafiosTest {
         assertEquals("0:01", Desafios.formatoRestante(200))
         assertEquals("Expiró hace 10 s", Desafios.haceCuanto(10_400))
         assertEquals("4×4 Medio", Desafios.etiqueta(4))
-        assertEquals("12 min", Desafios.limite(5))
+        assertEquals("15 min", Desafios.limite(5))
         assertEquals(15, Desafios.piezas(4))
     }
 }

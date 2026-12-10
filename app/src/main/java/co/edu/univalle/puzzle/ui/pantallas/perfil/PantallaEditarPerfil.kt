@@ -5,8 +5,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +17,13 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,13 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,10 +46,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.ui.acceso.AvisoError
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.CampoAcceso
-import co.edu.univalle.puzzle.ui.acceso.ColoresAvatar
-import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
+import co.edu.univalle.puzzle.ui.tema.AvatarIlustrado
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.OpcionAvatar
+import co.edu.univalle.puzzle.ui.tema.TotalAvatares
+import co.edu.univalle.puzzle.ui.acceso.EncabezadoCompacto
 
-/** Editar perfil (T-58, RF-48): nombre y avatar (color predefinido o foto propia). */
+/** Editar perfil (T-58, RF-48): nombre y avatar (personaje o foto propia). */
 @Composable
 fun PantallaEditarPerfil(alGuardar: () -> Unit, alVolver: () -> Unit) {
     val context = LocalContext.current
@@ -63,32 +67,35 @@ fun PantallaEditarPerfil(alGuardar: () -> Unit, alVolver: () -> Unit) {
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        EncabezadoAcceso("Editar perfil", "Nombre y avatar", alVolver)
+        EncabezadoCompacto("Editar perfil", "Nombre y avatar", "🎨")
         if (e.cargando) {
             Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
         }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            AvatarPerfil(e.nombre, e.avatar, e.foto, 96.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = {
-                    galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text(if (e.foto == null) "Usar una foto" else "Cambiar foto") }
-                if (e.foto != null) TextButton(onClick = vm::quitarFoto) { Text("Quitar foto") }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AvatarPerfil(e.avatar, e.foto, 104.dp)
+            OutlinedButton(
+                onClick = { galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Icon(Iconos.Fotos, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (e.foto == null) "Elegir una foto de la galería" else "Cambiar foto")
             }
+            if (e.foto != null) TextButton(onClick = vm::quitarFoto) { Text("Quitar foto") }
+            Text(
+                "Tu foto la verán tus amigos, el ranking y tus rivales. Si no pones una, verán tu personaje.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
-        Text("O elige un color", fontWeight = FontWeight.Bold)
-        // Dos filas de 4: cada color mide 44 dp (RNF-20) y caben en pantallas de 4,7" (RNF-07).
-        ColoresAvatar.withIndex().chunked(4).forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                fila.forEach { (i, color) ->
-                    val elegido = e.foto == null && e.avatar == i
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(color)
-                            .then(if (elegido) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                            .clickable(role = Role.RadioButton) { vm.elegirAvatar(i) }
-                            .semantics { contentDescription = "Color ${i + 1}"; selected = elegido }
-                    )
+        Text("O elige un personaje", fontWeight = FontWeight.Bold)
+        // Dos filas de 4: cada avatar mide 56 dp (RNF-20) y caben en pantallas de 4,7" (RNF-07).
+        (0 until TotalAvatares).chunked(4).forEach { fila ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                fila.forEach { i ->
+                    OpcionAvatar(i, e.foto == null && e.avatar == i, MaterialTheme.colorScheme.primary) { vm.elegirAvatar(i) }
                 }
             }
         }
@@ -104,24 +111,14 @@ fun PantallaEditarPerfil(alGuardar: () -> Unit, alVolver: () -> Unit) {
     }
 }
 
-/** Avatar del perfil: la foto propia si la hay, o el color con la inicial. */
+/** Avatar del perfil: la foto propia si la hay, o el personaje elegido. */
 @Composable
-fun AvatarPerfil(nombre: String, avatar: Int, foto: String?, tamano: Dp) {
+fun AvatarPerfil(avatar: Int, foto: String?, tamano: Dp) {
     val imagen = remember(foto) { foto?.let(MiniaturaFoto::imagen) }
     if (imagen != null) {
         Image(
             imagen, contentDescription = "Foto de perfil",
             modifier = Modifier.size(tamano).clip(CircleShape), contentScale = ContentScale.Crop
         )
-    } else {
-        Box(
-            Modifier.size(tamano).clip(CircleShape).background(ColoresAvatar[avatar.mod(ColoresAvatar.size)]),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                nombre.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineMedium
-            )
-        }
-    }
+    } else AvatarIlustrado(avatar, tamano)
 }

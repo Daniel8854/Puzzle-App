@@ -56,11 +56,6 @@ fun PantallaComoSeJuega(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
-                    .clickable(role = Role.Button, onClickLabel = "Volver", onClick = alVolver),
-                contentAlignment = Alignment.Center
-            ) { Text("←", fontWeight = FontWeight.Bold) }
             Column {
                 Text("Cómo se juega", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Puzzle deslizante", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -73,7 +68,7 @@ fun PantallaComoSeJuega(
         Paso(2, "Desliza hacia el hueco", "Solo se mueven las piezas que están al lado del espacio vacío: arriba, abajo o a los lados.") {
             MiniTablero(vacia = 4, movibles = setOf(1, 3, 5, 7))
         }
-        Paso(3, "Arma la imagen", "Planea tus movimientos: menos movimientos y menos tiempo = más puntos.") {
+        Paso(3, "Arma la imagen", "Cada partida empieza con puntos de base y los pierdes con el tiempo, los movimientos y las pistas. Los ves bajar en vivo.") {
             MiniTablero(vacia = 8, movibles = emptySet(), resuelto = true)
         }
 
@@ -85,7 +80,7 @@ fun PantallaComoSeJuega(
             Text("Arma primero la fila de arriba y la columna izquierda; luego el resto es más fácil.")
         }
 
-        BotonPrincipal("¡Entendido, a jugar!", habilitado = true, alPulsar = { alEntendido(conCasilla && noVolver) })
+        BotonPrincipal("Entendido", habilitado = true, alPulsar = { alEntendido(conCasilla && noVolver) })
         if (conCasilla) {
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { noVolver = !noVolver },
@@ -102,7 +97,7 @@ fun PantallaComoSeJuega(
 @Composable
 private fun Paso(numero: Int, titulo: String, texto: String, dibujo: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -112,7 +107,7 @@ private fun Paso(numero: Int, titulo: String, texto: String, dibujo: @Composable
                 Box(
                     Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
-                ) { Text("$numero", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                ) { Text("$numero", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
                 Text(titulo, fontWeight = FontWeight.Bold)
             }
             Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

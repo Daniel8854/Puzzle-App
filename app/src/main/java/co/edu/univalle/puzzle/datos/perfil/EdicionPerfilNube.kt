@@ -2,6 +2,7 @@ package co.edu.univalle.puzzle.datos.perfil
 
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
+import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.perfil.CambiosPerfil
 import co.edu.univalle.puzzle.dominio.perfil.EdicionPerfil
 import co.edu.univalle.puzzle.dominio.perfil.ErrorEdicion
@@ -55,6 +56,7 @@ class EdicionPerfilNube : GuardadoPerfil {
                 )
             }
         }.commit().await()
+        MiJugador.establecer(JugadorEncontrado(uid, nombre, cambios.avatar, cambios.foto))
         null
     } catch (e: Exception) {
         ErrorEdicion.SIN_CONEXION

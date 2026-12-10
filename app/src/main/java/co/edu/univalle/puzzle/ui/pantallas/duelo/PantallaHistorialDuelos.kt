@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.dominio.duelo.FilaHistorial
 import co.edu.univalle.puzzle.dominio.duelo.HistorialDuelos
 import co.edu.univalle.puzzle.dominio.duelo.ResultadoHistorial
-import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
+import co.edu.univalle.puzzle.ui.acceso.EncabezadoCompacto
 
 /** Historial de duelos (T-60, RF-47): los últimos 20, del más reciente al más antiguo. */
 @Composable
@@ -40,7 +39,7 @@ fun PantallaHistorialDuelos(alVolver: () -> Unit) {
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        EncabezadoAcceso("Historial VS", "Tus últimos ${HistorialDuelos.LIMITE} duelos", alVolver)
+        EncabezadoCompacto("Historial VS", "Tus últimos ${HistorialDuelos.LIMITE} duelos", "🕘")
         UltimosDuelos(limite = HistorialDuelos.LIMITE, alVerTodos = null, titulo = false)
     }
 }
@@ -74,15 +73,15 @@ private fun FilaHistorialDuelo(f: FilaHistorial, e: EstadoHistorial, ahoraMs: Lo
     val rival = e.jugadores[f.rivalUid]
     val nombre = rival?.nombre ?: "Jugador"
     val color = when (f.resultado) {
-        ResultadoHistorial.VICTORIA -> VerdeTexto
-        ResultadoHistorial.EMPATE -> NaranjaTexto
-        ResultadoHistorial.DERROTA -> RojoTexto
+        ResultadoHistorial.VICTORIA -> verdeTexto()
+        ResultadoHistorial.EMPATE -> naranjaTexto()
+        ResultadoHistorial.DERROTA -> rojoTexto()
         ResultadoHistorial.CANCELADO -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val detalle = HistorialDuelos.detalle(f, ahoraMs)
     val marcador = HistorialDuelos.marcador(f)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Duelo contra $nombre, $detalle, ${f.resultado.texto}, marcador $marcador"
             },

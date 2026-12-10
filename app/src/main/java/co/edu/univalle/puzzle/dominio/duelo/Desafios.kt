@@ -97,7 +97,7 @@ object Desafios {
         }
     }"
 
-    /** Límite del duelo: el de Contrarreloj de esa dificultad (RF-20). «6 min». */
+    /** Límite del duelo: el de Contrarreloj de esa dificultad (RF-20). «10 min». */
     fun limite(tamano: Int): String = "${Partida.limiteContrarreloj(nivel(tamano)) / 60_000} min"
 
     fun piezas(tamano: Int): Int = tamano * tamano - 1

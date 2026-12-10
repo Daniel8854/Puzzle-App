@@ -3,29 +3,27 @@ package co.edu.univalle.puzzle.ui.pantallas.configuracion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.DialogoPuzzly
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,11 +63,7 @@ fun PantallaConfiguracion(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
-                    .clickable(role = Role.Button, onClickLabel = "Volver", onClick = alVolver),
-                contentAlignment = Alignment.Center
-            ) { Text("←", fontWeight = FontWeight.Bold) }
+            co.edu.univalle.puzzle.ui.tema.BotonAtras(alVolver)
             Text("Configuración", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
@@ -108,7 +102,7 @@ fun PantallaConfiguracion(
             ) { Text("Cerrar sesión") }
         }
         Text(
-            "Puzzle v1.0 · Hecho en Cali",
+            "Puzzly v1.0 · Hecho en Cali",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -117,12 +111,12 @@ fun PantallaConfiguracion(
     }
 
     if (cuenta.confirmarCierre) {
-        AlertDialog(
-            onDismissRequest = cuentaVm::cancelarCierre,
-            title = { Text("¿Cerrar sesión?") },
-            text = { Text("Tus partidas guardadas en este teléfono seguirán aquí cuando vuelvas a entrar.") },
-            confirmButton = { TextButton(onClick = cuentaVm::cerrarSesion) { Text("Cerrar sesión") } },
-            dismissButton = { TextButton(onClick = cuentaVm::cancelarCierre) { Text("Cancelar") } }
+        DialogoPuzzly(
+            titulo = "¿Cerrar sesión?",
+            mensaje = "Tus partidas guardadas en este teléfono seguirán aquí cuando vuelvas a entrar.",
+            icono = Iconos.Perfil,
+            textoConfirmar = "Cerrar sesión", alConfirmar = cuentaVm::cerrarSesion,
+            textoCancelar = "Cancelar", alCancelar = cuentaVm::cancelarCierre
         )
     }
 }
@@ -131,7 +125,7 @@ fun PantallaConfiguracion(
 private fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(titulo, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White), content = contenido)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface), content = contenido)
     }
 }
 

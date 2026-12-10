@@ -1,7 +1,25 @@
 package co.edu.univalle.puzzle.ui.pantallas.duelo
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextOverflow
+import co.edu.univalle.puzzle.ui.acceso.PiezasFlotantes
+import co.edu.univalle.puzzle.ui.tema.latido
+import co.edu.univalle.puzzle.ui.tema.ondas
+import co.edu.univalle.puzzle.ui.tema.rebote
+import co.edu.univalle.puzzle.ui.tema.toqueVivo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +31,12 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.DialogoPuzzly
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,8 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.dominio.duelo.EstadoDuelo
-import co.edu.univalle.puzzle.ui.acceso.BotonSecundario
-import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
+import co.edu.univalle.puzzle.ui.acceso.EncabezadoCompacto
 
 /**
  * Pantalla 16 · VS · Sala de espera (T-36, RF-24). El retador espera la respuesta con la cuenta de
@@ -67,50 +84,114 @@ fun PantallaSalaDuelo(dueloId: String, alSalir: () -> Unit, alEmpezar: (dueloId:
     }
 
     if (e.cancelado != null) {
-        AlertDialog(
-            onDismissRequest = alSalir,
-            title = { Text("Desafío cancelado") },
-            text = { Text(e.cancelado!!) },
-            confirmButton = { TextButton(onClick = alSalir) { Text("Volver a Mis duelos") } }
+        DialogoPuzzly(
+            titulo = "Desafío cancelado",
+            mensaje = e.cancelado!!,
+            icono = Iconos.Reloj,
+            textoConfirmar = "Volver a Mis duelos", alConfirmar = alSalir
         )
     }
 
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        EncabezadoAcceso("Sala de espera", duelo?.let { "Duelo en vivo · ${Desafios.etiqueta(it.dificultad)}" }, salir)
-        if (duelo == null) {
-            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return@Column
-        }
-        val nombre = e.rival?.nombre?.substringBefore(' ')?.ifBlank { null } ?: "tu rival"
-        val esperando = duelo.estado == EstadoDuelo.ESPERANDO
-        Jugador(null, "Tú", "Conectado", "Listo ✓", VerdeTexto)
-        Jugador(
-            e.rival, e.rival?.nombre ?: "Rival",
-            if (esperando) "Invitación enviada…" else "Conectado",
-            if (esperando) "Esperando" else "Listo ✓",
-            if (esperando) NaranjaTexto else VerdeTexto
-        )
-        if (esperando && e.soyRetador) {
-            TarjetaDuelo {
-                Text("Esperando a que $nombre acepte", fontWeight = FontWeight.Bold)
-                Text(
-                    "El desafío expira si $nombre no responde en ${Desafios.formatoRestante(e.restanteMs)}.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    // La sala es una arena oscura en los dos temas, como la cuenta regresiva: los dos rivales frente a frente.
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B2740), Color(0xFF14102B))))) {
+        PiezasFlotantes(Modifier.fillMaxSize(), opacidad = 0.14f)
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            EncabezadoCompacto("Sala de espera", duelo?.let { "Duelo en vivo · ${Desafios.etiqueta(it.dificultad)}" }, "⚔️")
+            if (duelo == null) {
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+                return@Column
+            }
+            val nombre = e.rival?.nombre?.substringBefore(' ')?.ifBlank { null } ?: "tu rival"
+            val esperando = duelo.estado == EstadoDuelo.ESPERANDO
+            val yo = miJugador()
+
+            // Frente a frente: tú a la izquierda, el rival a la derecha; mientras no acepta, lo buscan unas ondas.
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Rival(yo, "Tú", "Listo ✓", VerdeSobreOscuro, buscando = false, retraso = 0)
+                Text("VS", Modifier.latido(1.15f, 700), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Rival(
+                    e.rival, e.rival?.nombre?.substringBefore(' ') ?: "Rival",
+                    if (esperando) "Esperando…" else "Listo ✓",
+                    if (esperando) NaranjaSobreOscuro else VerdeSobreOscuro,
+                    buscando = esperando, retraso = 200
                 )
             }
-        } else {
-            Text(
-                "Preparando la partida…",
-                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            )
+
+            if (esperando && e.soyRetador) {
+                CuentaDelDesafio(nombre, e.restanteMs)
+            } else {
+                Text(
+                    "Preparando la partida…",
+                    Modifier.latido(1.04f, 800), textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            BotonSecundarioOscuro(if (e.soyRetador) "Cancelar desafío" else "Salir de la sala", salir)
         }
-        BotonSecundario(if (e.soyRetador) "Cancelar desafío" else "Salir de la sala", salir)
     }
+}
+
+/** Un jugador de la sala: avatar grande (con ondas si todavía se le espera), nombre y estado. */
+@Composable
+private fun Rival(jugador: JugadorEncontrado?, nombre: String, estado: String, colorEstado: Color, buscando: Boolean, retraso: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.padding(14.dp).size(84.dp).then(if (buscando) Modifier.ondas(Color.White) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.rebote(retraso, clave = jugador?.uid ?: buscando)) {
+                if (buscando && jugador == null) AvatarDuelo(null, 84.dp) else AvatarDuelo(jugador, 84.dp)
+            }
+        }
+        Text(nombre, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+        Text(estado, color = colorEstado, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Anillo que se vacía con el tiempo que le queda al rival para aceptar (2 minutos). */
+@Composable
+private fun CuentaDelDesafio(nombre: String, restanteMs: Long) {
+    val progreso by animateFloatAsState((restanteMs / 120_000f).coerceIn(0f, 1f), tween(900), label = "anillo")
+    val apurado = restanteMs < 20_000
+    val color by animateColorAsState(if (apurado) RojoSobreOscuro else NaranjaSobreOscuro, tween(400), label = "colorAnillo")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val trazo = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
+                val margen = 6.dp.toPx()
+                val lado = Size(size.width - margen * 2, size.height - margen * 2)
+                drawArc(Color.White.copy(alpha = 0.15f), 0f, 360f, false, Offset(margen, margen), lado, style = trazo)
+                drawArc(color, -90f, 360f * progreso, false, Offset(margen, margen), lado, style = trazo)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Desafios.formatoRestante(restanteMs), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                Text("para aceptar", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Text("Esperando a que $nombre acepte", color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(
+            "Si no responde a tiempo, el desafío se cancela solo.",
+            color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun BotonSecundarioOscuro(texto: String, alPulsar: () -> Unit) {
+    Text(
+        texto,
+        Modifier.fillMaxWidth().toqueVivo(alPulsar).clip(RoundedCornerShape(16.dp))
+            .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp)).padding(vertical = 15.dp),
+        color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+    )
 }
 
 /** 16b · VS · Cuenta regresiva. */
@@ -127,26 +208,31 @@ private fun CuentaRegresiva(rival: JugadorEncontrado?, dificultad: Int, empiezaE
         alTerminar()
     }
     BackHandler {}
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B2740), Color(0xFF14102B))))) {
+    PiezasFlotantes(Modifier.fillMaxSize(), opacidad = 0.14f)
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF2B2740)).systemBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
     ) {
         Text("DUELO EN VIVO · ${dificultad}×$dificultad", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AvatarDuelo(JugadorEncontrado("", "Tú", 0), 56.dp)
-                Text("Tú", color = Color.White)
-                Text("Listo ✓", color = VerdeTexto, style = MaterialTheme.typography.labelSmall)
+                Box(Modifier.rebote(0)) { AvatarDuelo(miJugador(), 72.dp) }
+                Text("Tú", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Listo ✓", color = VerdeSobreOscuro, style = MaterialTheme.typography.labelSmall)
             }
-            Text("VS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("VS", Modifier.latido(1.15f, 700), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AvatarDuelo(rival, 56.dp)
-                Text(rival?.nombre?.substringBefore(' ') ?: "Rival", color = Color.White)
-                Text("Listo ✓", color = VerdeTexto, style = MaterialTheme.typography.labelSmall)
+                Box(Modifier.rebote(200)) { AvatarDuelo(rival, 72.dp) }
+                Text(rival?.nombre?.substringBefore(' ') ?: "Rival", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Listo ✓", color = VerdeSobreOscuro, style = MaterialTheme.typography.labelSmall)
             }
         }
-        Text("$segundos", color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Bold)
+        // Cada número entra grande y se asienta; detrás, ondas como un latido.
+        Box(Modifier.size(150.dp).ondas(NaranjaSobreOscuro), contentAlignment = Alignment.Center) {
+            Text("$segundos", Modifier.rebote(clave = segundos), color = Color.White, fontSize = 104.sp, fontWeight = FontWeight.Black)
+        }
         Text("¡Prepárate!", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("Los dos reciben la misma imagen y el mismo tablero.", color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
         Column(
@@ -159,20 +245,5 @@ private fun CuentaRegresiva(rival: JugadorEncontrado?, dificultad: Int, empiezaE
             Text("• Sin pausa: el reloj corre para los dos", color = Color.White)
         }
     }
-}
-
-@Composable
-private fun Jugador(jugador: JugadorEncontrado?, nombre: String, detalle: String, estado: String, color: Color) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 40.dp)
-        Column(Modifier.weight(1f)) {
-            Text(nombre, fontWeight = FontWeight.SemiBold)
-            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(estado, color = color, fontWeight = FontWeight.Bold)
     }
 }

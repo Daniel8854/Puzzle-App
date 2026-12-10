@@ -74,4 +74,14 @@ class CrearDesafioViewModelTest {
         assertNotNull(vm.estado.value.mensaje)
         assertTrue(vm.estado.value.puedeEnviar)
     }
+
+    @Test
+    fun `el desafio sale siempre con imagen automatica`() = runTest(despachador) {
+        val fuente = FuenteDuelosFalsa()
+        val vm = CrearDesafioViewModel(fuente, flowOf(null), reloj = { 1_000 })
+        advanceUntilIdle()
+        vm.enviar()
+        advanceUntilIdle()
+        assertEquals(listOf<String?>(null), fuente.imagenesElegidas)
+    }
 }

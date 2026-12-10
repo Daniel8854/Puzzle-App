@@ -30,10 +30,6 @@ object Racha {
         return racha
     }
 
-    /** Si ya jugó hoy: la racha de hoy está asegurada. */
-    fun jugoHoy(fechasCompletadas: List<Long>, ahoraMs: Long): Boolean =
-        fechasCompletadas.any { dia(it) == dia(ahoraMs) }
-
     /** Texto de Inicio: «🔥 3 días seguidos» o la invitación a empezarla. */
     fun texto(dias: Int): String = when (dias) {
         0 -> "Completa un puzzle hoy para empezar tu racha"

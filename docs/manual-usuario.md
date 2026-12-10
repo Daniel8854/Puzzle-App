@@ -32,25 +32,36 @@ para moverla. Ganas cuando todas las piezas quedan en su lugar y la imagen está
 | Modo | Qué es |
 |---|---|
 | **Clásico** | Sin límite de tiempo. Cuentan el tiempo, los movimientos y las pistas. |
-| **Contrarreloj** | Tienes 3 min en 3×3, 6 min en 4×4 y 12 min en 5×5. Si se acaba el tiempo, la partida no suma puntos. |
+| **Contrarreloj** | Tienes 5 min en 3×3, 10 min en 4×4 y 15 min en 5×5. Si se acaba el tiempo, la partida no suma puntos. |
 
 Dificultad: **Fácil 3×3**, **Medio 4×4** y **Difícil 5×5**. Puedes elegir la imagen o dejar que la app
-la elija, y también jugar con tus **propias fotos** (Mis fotos): esas partidas no suman al ranking,
+la elija; con **«Siguiente puzzle»** al terminar te toca una imagen nueva de internet (sin conexión usa las que ya tienes). También puedes jugar con tus **propias fotos** (Mis fotos): esas partidas no suman al ranking,
 porque tus fotos son privadas.
 
 ### Durante la partida
 
-- **Pista:** resalta en naranja la pieza que conviene mover. Hay hasta **2 por partida** y cada una
-  resta puntos.
+- **Pista:** resalta en naranja la pieza que conviene mover. Hay hasta **3 en 3×3, 5 en 4×4 y 8 en 5×5** por
+  partida, y cada una resta puntos.
 - **Pausa:** detiene el reloj. Desde la pausa puedes ver «Cómo se juega», reiniciar o rendirte.
 - **Salir a mitad de partida:** se guarda sola. En Inicio aparece **Continuar** con el mismo tablero,
   movimientos y tiempo.
 
 ### Puntos
 
-Al terminar ves tu tiempo, tus movimientos, las pistas y tus **puntos**. Los puntos dependen de la
-dificultad, del tiempo, de los movimientos y de las pistas. Si superas tu mejor marca aparece
-«★ Nuevo récord».
+Cada partida empieza con unos **puntos de base** que dependen del tamaño (1.000 en 3×3, 2.000 en 4×4
+y 3.000 en 5×5) y los vas perdiendo: **tiempo**, **movimientos** y **pistas**. Durante la partida ves
+tus puntos bajar en vivo. Al terminar, toca **«¿Cómo se calcularon los puntos?»** y verás el
+desglose: base − tiempo − movimientos − pistas = total. Una partida sin completar (te rindes, se
+acaba el tiempo o la abandonas) vale 0. Si superas tu mejor marca aparece «★ Nuevo récord».
+
+| Tamaño | Base | Cada segundo | Cada movimiento | Cada pista |
+|---|---|---|---|---|
+| 3×3 | 1.000 | −0,5 | −2 | −50 |
+| 4×4 | 2.000 | −0,5 | −1,5 | −100 |
+| 5×5 | 3.000 | −0,5 | −1 | −150 |
+
+El tiempo pesa poco: en todos los tamaños pierdes **1 punto cada 2 segundos**, así que lo que más
+influye son los movimientos y las pistas.
 
 ### Racha y logros
 
@@ -86,8 +97,8 @@ nombre o su código y envíale una solicitud. Cuando la acepta, aparece en tu li
 2. **Rival al azar:** Duelos → 🎲 Rival al azar. La app busca durante 30 s a alguien que también esté
    buscando la misma dificultad.
 3. **Sala:** cuando los dos están listos empieza una cuenta regresiva. Los dos juegan **el mismo
-   tablero con la misma imagen**.
-4. **Durante el duelo** ves el avance de tu rival en vivo. No hay pausa; puedes usar hasta 2 pistas.
+   tablero con la misma imagen**, que la app elige al azar de internet (no se escoge).
+4. **Durante el duelo** ves el avance de tu rival en vivo. No hay pausa; puedes usar las mismas pistas que en una partida normal (3 en 3×3, 5 en 4×4, 8 en 5×5).
    - Si tu rival pierde la conexión verás «Esperando rival» con una cuenta de 15 s. Si no vuelve,
      ganas tú.
    - Si eres tú quien pierde la conexión, tienes el mismo tiempo para volver. Cerrar la app o dejarla

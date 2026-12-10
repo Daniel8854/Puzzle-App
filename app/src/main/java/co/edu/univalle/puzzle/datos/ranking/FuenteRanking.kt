@@ -2,6 +2,7 @@ package co.edu.univalle.puzzle.datos.ranking
 
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
+import co.edu.univalle.puzzle.datos.amigos.jugadorDe
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.ranking.FilaRanking
 import co.edu.univalle.puzzle.dominio.ranking.Posicion
@@ -48,8 +49,7 @@ class RepositorioRanking : FuenteRanking {
         uids.distinct().map { uid ->
             async {
                 runCatching {
-                    val d = db.collection(Colecciones.USUARIOS).document(uid).get().await()
-                    JugadorEncontrado(uid, d.getString("nombre").orEmpty(), (d.getLong("avatar") ?: 0).toInt())
+                    jugadorDe(db.collection(Colecciones.USUARIOS).document(uid).get().await())
                 }.getOrNull()
             }
         }.mapNotNull { it.await() }.associateBy { it.uid }

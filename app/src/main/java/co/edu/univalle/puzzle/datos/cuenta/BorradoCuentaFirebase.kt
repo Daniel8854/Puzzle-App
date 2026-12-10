@@ -3,6 +3,7 @@ package co.edu.univalle.puzzle.datos.cuenta
 import android.content.Context
 import co.edu.univalle.puzzle.datos.fotos.RepositorioFotos
 import co.edu.univalle.puzzle.datos.local.BaseDatosPuzzle
+import co.edu.univalle.puzzle.datos.local.ModoInvitado
 import co.edu.univalle.puzzle.datos.local.RepositorioPreferencias
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
@@ -84,6 +85,7 @@ class BorradoCuentaFirebase(context: Context) : CuentaParaBorrar {
             // 5. La cuenta: ya no puede volver a iniciar sesión.
             usuario.delete().await()
             SesionLocal.usarInvitado()
+            ModoInvitado.fijar(app, false)
             ResultadoBorrado.Exito
         } catch (e: FirebaseAuthInvalidCredentialsException) {
             ResultadoBorrado.Error(ErrorBorrado.CONTRASENA)

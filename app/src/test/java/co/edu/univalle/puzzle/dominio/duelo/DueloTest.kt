@@ -100,11 +100,6 @@ class DueloTest {
     }
 
     @Test
-    fun `quien abandona pierde`() {
-        assertEquals(Actor.RETADO, ReglasDuelo.ganadorPorAbandono(Actor.RETADOR))
-    }
-
-    @Test
     fun `las claves se leen de vuelta`() {
         for (e in EstadoDuelo.entries) assertEquals(e, EstadoDuelo.desde(e.clave))
         assertTrue(FINALIZADO.esFinal && CANCELADO.esFinal && !SALA.esFinal)

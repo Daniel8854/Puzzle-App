@@ -9,7 +9,7 @@ capturas salen del Figma (pantallas numeradas) o de la app.
 | 1 | Portada | Puzzle Univalle · curso · integrantes · fecha | Daniel | 0,5 |
 | 2 | El problema y la idea | Rompecabezas deslizante para jugar solo, sin conexión, y en duelos en vivo con amigos | Daniel | 1 |
 | 3 | Requisitos | Resumen del SRS: épicas (cuenta, juego, duelo, amigos y ranking, perfil, calidad) y RF/RNF de prioridad Alta | Daniel | 1 |
-| 4 | Diseño | Figma: flujo principal 01 → 03 → 05 → 06 y flujo de duelo 07 → 08 → 09; matriz Figma–SRS (`docs/matriz-figma-srs.md`) | Joseph | 1,5 |
+| 4 | Diseño | Figma: flujo principal 01 → 03 → 05 → 06 y flujo de duelo 07 → 08 → 09 | Joseph | 1,5 |
 | 5 | Arquitectura | Kotlin + Jetpack Compose, MVVM con StateFlow, Room y DataStore en el teléfono, Firebase Auth y Firestore. Módulo `motor` sin Android | Joseph | 1,5 |
 | 6 | Plan Spark | Sin servidor: la app hace el trabajo y las reglas de Firestore lo validan con la hora del servidor (`docs/plan-spark.md`) | Jorman | 1,5 |
 | 7 | Demo 1 · Juego | En vivo: Clásico 3×3, pista, pausa, resultado, logro; modo avión y sincronización | Jorman | 2 |

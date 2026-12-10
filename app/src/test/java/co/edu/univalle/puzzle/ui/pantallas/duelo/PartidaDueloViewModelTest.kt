@@ -71,7 +71,7 @@ class PartidaDueloViewModelTest {
         val e = vm.estado.value
         assertEquals(FaseDuelo.JUGANDO, e.fase)
         assertEquals(TableroInicial.generar(4, 77).tablero, e.mezclado?.tablero)
-        assertEquals(360_000, e.limiteMs)
+        assertEquals(600_000, e.limiteMs)
         assertEquals("Luis", e.rival?.nombre)
     }
 
@@ -89,8 +89,8 @@ class PartidaDueloViewModelTest {
         val rival = vm.estado.value.avanceRival!!
         assertEquals(9, rival.piezas)
         assertEquals(58_000, vm.estado.value.rivalVistoEnMs)
-        // 4×4: 2000 − 58 s − 1,5 × 41 mov = 1880,5 → 1880.
-        assertEquals(1880, rival.puntosEstimados(4))
+        // 4×4: 2000 − 0,5 × 58 s − 1,5 × 41 mov = 1909,5 → 1909.
+        assertEquals(1909, rival.puntosEstimados(4))
         assertEquals("Luis tiene 9 de 15 piezas en su lugar", ActividadRival.texto("Luis", rival))
         ahora = 59_000
         pulsos.emit(Unit)
@@ -121,7 +121,7 @@ class PartidaDueloViewModelTest {
         ahora = 999_000
         vm.avanzar(5, 15, 30, 1)
         advanceUntilIdle()
-        assertEquals(360_000, fuente.publicados.last().tiempoMs)
+        assertEquals(600_000, fuente.publicados.last().tiempoMs)
     }
 
     // ---------- T-40: señal de vida y desconexión (RNF-12) ----------
@@ -328,7 +328,7 @@ class PartidaDueloViewModelTest {
         advanceUntilIdle()
         vm.terminar(completado)
         advanceUntilIdle()
-        assertEquals(1880, vm.estado.value.mio("ana")?.puntos)
+        assertEquals(1910, vm.estado.value.mio("ana")?.puntos)
         val delRival = ResultadoSubido(true, 30, 70_000, 0, 1885, "")
         fuente.resultadosFlujo.value = mapOf("luis" to delRival)
         fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "luis"))
@@ -346,7 +346,7 @@ class PartidaDueloViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("terminar:ana:COMPLETADA"), cierre.hechos)
         assertEquals(FaseDuelo.ESPERANDO_RIVAL, vm.estado.value.fase)
-        assertEquals(2000 - 60 - 60, vm.estado.value.misPuntos)
+        assertEquals(2000 - 30 - 60, vm.estado.value.misPuntos)
         // Llega el final con el ganador.
         fuente.duelosFlujo.value = listOf(enCurso.copy(estado = EstadoDuelo.FINALIZADO, motivo = MotivoDuelo.VICTORIA, ganador = "ana"))
         advanceUntilIdle()
@@ -377,7 +377,7 @@ class PartidaDueloViewModelTest {
         advanceUntilIdle()
         vm.terminar(completado)
         advanceUntilIdle()
-        ahora = 360_000 + 15_001
+        ahora = 600_000 + 15_001
         pulsos.emit(Unit)
         advanceUntilIdle()
         assertTrue("tiempo" in cierre.hechos)

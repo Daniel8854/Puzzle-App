@@ -5,16 +5,6 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import co.edu.univalle.puzzle.R
 
-/** Los 8 avatares predefinidos (T-71). El número guardado en el perfil es la posición en esta lista. */
-object Avatares {
-    val lista = listOf(
-        R.drawable.avatar_1, R.drawable.avatar_2, R.drawable.avatar_3, R.drawable.avatar_4,
-        R.drawable.avatar_5, R.drawable.avatar_6, R.drawable.avatar_7, R.drawable.avatar_8
-    )
-
-    fun de(indice: Int): Int = lista[indice.mod(lista.size)]
-}
-
 /** Sonidos del juego (T-71). Respetan la opción «Sonidos» de Configuración (RF-49). */
 class Sonidos(context: Context) {
     enum class Tipo { MOVER, ERROR, VICTORIA }

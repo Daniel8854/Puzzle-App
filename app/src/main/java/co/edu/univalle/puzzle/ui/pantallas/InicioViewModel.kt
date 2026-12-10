@@ -36,7 +36,10 @@ data class EstadoInicio(
     val preparando: Boolean = false,
     val error: String? = null,
     val enCurso: PartidaEnCurso? = null,
-    val jugada: Jugada? = null
+    val jugada: Jugada? = null,
+    /** Avatar elegido (null si no hay perfil, p. ej. invitado) y foto propia en base64. */
+    val avatar: Int? = null,
+    val foto: String? = null
 )
 
 data class PartidaEnCurso(
@@ -49,8 +52,13 @@ data class PartidaEnCurso(
     val totalPiezas: Int
 )
 
+/** El avatar del jugador: el personaje elegido y, si la puso, su foto (miniatura en base64). */
+data class AvatarGuardado(val indice: Int, val foto: String?)
+
 interface FuenteInicio {
     suspend fun nombre(): String?
+
+    suspend fun avatar(): AvatarGuardado? = null
 
     fun completadas(): Flow<Int>
 
@@ -65,6 +73,9 @@ interface FuenteInicio {
     suspend fun imagenesDisponibles(): List<String>
 
     suspend fun imagenesRecientes(): List<String>
+
+    /** Imagen al azar de la API (ya bajada) para la partida automática; null si no hay conexión. */
+    suspend fun imagenAleatoriaEnLinea(excluir: List<String>): String? = null
 }
 
 class InicioViewModel(
@@ -93,6 +104,13 @@ class InicioViewModel(
         }
     }
 
+    /** Vuelve a leer el avatar: cambia en «Editar perfil» mientras el Inicio sigue en la pila. */
+    fun actualizarAvatar() {
+        viewModelScope.launch {
+            runCatching { fuente.avatar() }.getOrNull()?.let { a -> _estado.update { it.copy(avatar = a.indice, foto = a.foto) } }
+        }
+    }
+
     fun elegirDificultad(dificultad: Dificultad) = _estado.update { it.copy(dificultad = dificultad) }
 
     fun jugar(modo: ModoJuego) {
@@ -101,7 +119,9 @@ class InicioViewModel(
         viewModelScope.launch {
             val disponibles = runCatching { fuente.imagenesDisponibles() }.getOrDefault(emptyList())
             val recientes = runCatching { fuente.imagenesRecientes() }.getOrDefault(emptyList())
-            val imagen = ImagenAutomatica.elegir(disponibles, recientes, aleatorio)
+            // La imagen automática sale de la API; sin conexión se usa una incluida.
+            val imagen = runCatching { fuente.imagenAleatoriaEnLinea(recientes) }.getOrNull()
+                ?: ImagenAutomatica.elegir(disponibles, recientes, aleatorio)
             _estado.update {
                 if (imagen == null) it.copy(preparando = false, error = "No hay imágenes para jugar. Prueba con Mis fotos.")
                 else it.copy(preparando = false, jugada = Jugada(modo.clave, it.dificultad.tamano, imagen))
@@ -134,6 +154,13 @@ fun fuenteInicio(context: Context): FuenteInicio {
             return Nube.firestore.collection(Nube.Colecciones.USUARIOS).document(uid).get().await().getString("nombre")
         }
 
+        override suspend fun avatar(): AvatarGuardado? {
+            if (SesionLocal.esInvitado || !Nube.disponible(app)) return null
+            val uid = Nube.uid ?: return null
+            val d = Nube.firestore.collection(Nube.Colecciones.USUARIOS).document(uid).get().await()
+            return AvatarGuardado((d.getLong("avatar") ?: 0).toInt(), d.getString("foto"))
+        }
+
         override fun completadas() = progreso.completadasFlujo()
 
         override fun racha() = progreso.rachaFlujo()
@@ -150,5 +177,7 @@ fun fuenteInicio(context: Context): FuenteInicio {
         override suspend fun imagenesDisponibles() = catalogo.todas().filter { it.disponibleSinConexion }.map { it.id }
 
         override suspend fun imagenesRecientes() = progreso.imagenesRecientes(ImagenAutomatica.SIN_REPETIR)
+
+        override suspend fun imagenAleatoriaEnLinea(excluir: List<String>) = catalogo.imagenAleatoriaEnLinea(excluir)
     }
 }

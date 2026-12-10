@@ -1,5 +1,7 @@
 package co.edu.univalle.puzzle.ui.pantallas.duelo
 
+import androidx.compose.ui.unit.sp
+import co.edu.univalle.puzzle.ui.tema.EmojiSobrio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
-import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
+import co.edu.univalle.puzzle.ui.acceso.EncabezadoCompacto
 
 /**
  * Rival al azar (T-44, RF-32). El Figma no tiene una pantalla propia: usa los mismos componentes
@@ -52,7 +54,7 @@ fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () ->
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        EncabezadoAcceso("Rival al azar", "Duelo en vivo con otro jugador", alVolver)
+        EncabezadoCompacto("Rival al azar", "Duelo en vivo con otro jugador", "🎲")
         Text("Dificultad", fontWeight = FontWeight.Bold)
         ChipsDificultad(e.dificultad) { if (e.fase != FaseBusqueda.BUSCANDO) vm.elegirDificultad(it) }
         Text(
@@ -78,15 +80,15 @@ fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () ->
                         )
                     }
                     FaseBusqueda.SIN_RIVAL -> {
-                        Text("No encontramos rival", fontWeight = FontWeight.Bold, color = NaranjaTexto)
+                        Text("No encontramos rival", fontWeight = FontWeight.Bold, color = naranjaTexto())
                         Text(
                             "Nadie buscaba ${Desafios.etiqueta(e.dificultad)} en 30 s. Intenta de nuevo o reta a un amigo.",
                             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    FaseBusqueda.EMPAREJADO -> Text("¡Rival encontrado!", fontWeight = FontWeight.Bold, color = VerdeTexto)
+                    FaseBusqueda.EMPAREJADO -> Text("¡Rival encontrado!", fontWeight = FontWeight.Bold, color = verdeTexto())
                     FaseBusqueda.ELIGIENDO -> {
-                        Text("🎲", style = MaterialTheme.typography.headlineMedium)
+                        EmojiSobrio("🎲", 28.sp)
                         Text(
                             "Elige la dificultad y pulsa «Buscar rival». La búsqueda dura hasta 30 s.",
                             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -95,7 +97,7 @@ fun PantallaBuscarRival(alEmparejado: (dueloId: String) -> Unit, alVolver: () ->
                 }
             }
         }
-        e.error?.let { Text(it, color = RojoTexto) }
+        e.error?.let { Text(it, color = rojoTexto()) }
         if (e.fase == FaseBusqueda.BUSCANDO) {
             OutlinedButton(
                 onClick = vm::cancelar,

@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.ui.pantallas.misfotos
 
+import co.edu.univalle.puzzle.ui.tema.PestanasVivas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,21 +16,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.Icon
+import co.edu.univalle.puzzle.ui.tema.CabeceraDegradada
+import co.edu.univalle.puzzle.ui.tema.EstadoVacio
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.InsigniaIcono
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import co.edu.univalle.puzzle.ui.tema.DialogoPuzzly
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,7 +47,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
@@ -69,37 +72,42 @@ fun PantallaMisFotos(
 
     Scaffold(
         bottomBar = { BarraInferior(Rutas.MIS_FOTOS, alNavegar) },
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
             if (e.total > 0) {
                 FloatingActionButton(onClick = alAgregarFoto, containerColor = MaterialTheme.colorScheme.primary) {
-                    Text("+", color = Color.White, fontSize = 26.sp)
+                    Icon(Iconos.Mas, contentDescription = "Agregar foto", tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
     ) { relleno ->
-        Column(
-            Modifier.fillMaxSize().padding(relleno).statusBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Column {
-                Text("Mis fotos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Se guardan solo en este teléfono", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxSize().padding(relleno)) {
+            CabeceraDegradada {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InsigniaIcono(Iconos.Fotos, Color.White.copy(alpha = 0.2f), tamano = 48.dp)
+                    Column {
+                        Text("Mis fotos", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Se guardan solo en este teléfono", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f))
+                    }
+                }
             }
+          Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+          ) {
             when {
                 e.cargando -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 e.total == 0 -> GaleriaVacia(alAgregarFoto)
                 else -> {
-                    ElegirFoto(alAgregarFoto)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pestana.entries.forEach { p ->
-                            FilterChip(selected = p == e.pestana, onClick = { vm.elegirPestana(p) }, label = { Text(p.titulo) })
-                        }
-                    }
+                    // El botón «+» ya agrega fotos: no hace falta repetirlo en una tarjeta.
+                    PestanasVivas(Pestana.entries.map { it.titulo }, e.pestana.ordinal, { vm.elegirPestana(Pestana.entries[it]) })
                     Text("${e.puzzles.size} ${if (e.puzzles.size == 1) "foto" else "fotos"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (e.puzzles.isEmpty()) {
                         PestanaVacia(e.pestana) { vm.elegirPestana(Pestana.MIS_FOTOS) }
                     } else {
                         LazyVerticalGrid(
+                            modifier = Modifier.weight(1f),
                             columns = GridCells.Fixed(3),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -112,16 +120,19 @@ fun PantallaMisFotos(
                     }
                 }
             }
+          }
         }
     }
 
     e.elegido?.let { p ->
-        AlertDialog(
-            onDismissRequest = vm::cerrarMenu,
-            title = { Text(p.foto.nombre) },
-            text = { Text("${p.foto.cuadricula}×${p.foto.cuadricula} · ${if (p.foto.modo == "contrarreloj") "Contrarreloj" else "Clásico"}") },
-            confirmButton = { TextButton(onClick = vm::cambiarFavorito) { Text(if (p.foto.favorito) "Quitar de favoritos" else "★ Favorito") } },
-            dismissButton = { TextButton(onClick = vm::borrar) { Text("Borrar", color = MaterialTheme.colorScheme.error) } }
+        DialogoPuzzly(
+            titulo = p.foto.nombre,
+            mensaje = "${p.foto.cuadricula}×${p.foto.cuadricula} · ${if (p.foto.modo == "contrarreloj") "Contrarreloj" else "Clásico"}",
+            icono = Iconos.Estrella,
+            textoConfirmar = if (p.foto.favorito) "Quitar de favoritos" else "★ Favorito",
+            alConfirmar = vm::cambiarFavorito,
+            textoCancelar = "Borrar foto", alCancelar = vm::borrar, peligroCancelar = true,
+            alCerrar = vm::cerrarMenu
         )
     }
 }
@@ -129,18 +140,17 @@ fun PantallaMisFotos(
 @Composable
 private fun ElegirFoto(alTocar: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
             .clickable(role = Role.Button, onClick = alTocar).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Text("↑", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-        Column {
+        InsigniaIcono(Iconos.Fotos, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, tamano = 48.dp)
+        Column(Modifier.weight(1f)) {
             Text("Elegir foto", fontWeight = FontWeight.Bold)
             Text("Desde tu teléfono", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(Iconos.Siguiente, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -163,29 +173,20 @@ private fun Tarjeta(p: PuzzleFoto, miniatura: ImageBitmap?, alTocar: () -> Unit,
             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(50)).background(color).padding(horizontal = 8.dp, vertical = 3.dp)
         )
         if (p.foto.favorito) {
-            Text("★", color = Naranja, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+            Icon(Iconos.Estrella, "Favorito", tint = Naranja, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp))
         }
     }
 }
 
-/** 25 · Mis fotos vacía. */
+/** 25 · Mis fotos vacía: centrada en el espacio que queda, sin huecos en blanco. */
 @Composable
 private fun GaleriaVacia(alAgregarFoto: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Text("+", color = MaterialTheme.colorScheme.primary, fontSize = 40.sp)
-        }
-        Text("Aún no tienes fotos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(
-            "Elige una foto de tu mascota, tu familia o tu lugar favorito y conviértela en un puzzle.",
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        BotonPrincipal("↑ Elegir foto", habilitado = true, alPulsar = alAgregarFoto)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EstadoVacio(
+            Iconos.Fotos,
+            "Aún no tienes fotos",
+            "Elige una foto de tu mascota, tu familia o tu lugar favorito y conviértela en un puzzle."
+        ) { BotonPrincipal("Elegir foto", habilitado = true, alPulsar = alAgregarFoto) }
     }
 }
 

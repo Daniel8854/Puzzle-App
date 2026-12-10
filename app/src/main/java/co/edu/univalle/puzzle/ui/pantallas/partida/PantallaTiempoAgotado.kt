@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.Mezcla
@@ -39,6 +38,9 @@ import co.edu.univalle.puzzle.ui.acceso.BotonSecundario
 import co.edu.univalle.puzzle.ui.juego.TableroPuzzle
 import co.edu.univalle.puzzle.ui.juego.formatoReloj
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
+import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.tarjeta
+import androidx.compose.material3.Icon
 
 private val Rojo = Color(0xFFE8637A)
 private val Verde = Color(0xFF3CC29A)
@@ -73,12 +75,12 @@ fun PantallaTiempoAgotado(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
     ) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(Rojo), contentAlignment = Alignment.Center) {
-            Text("0s", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Box(Modifier.size(72.dp).clip(CircleShape).background(Rojo), contentAlignment = Alignment.Center) {
+            Icon(Iconos.Reloj, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
         }
-        Text("¡Se acabó el tiempo!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Se acabó el tiempo", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Contrarreloj · ${n}×${n} · ${faltaron(r.piezasFuera())}", color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Box(Modifier.fillMaxWidth(0.8f)) {
@@ -96,7 +98,7 @@ fun PantallaTiempoAgotado(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().tarjeta(RoundedCornerShape(20.dp))) {
             Dato(formatoReloj(r.tiempoMs / 1000), "Tiempo", MaterialTheme.colorScheme.primary)
             Dato("${r.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
             Dato("${r.piezasEnSuLugar}/${r.totalPiezas}", "Piezas OK", Verde)
@@ -105,10 +107,10 @@ fun PantallaTiempoAgotado(
         Text(
             consejoTiempoAgotado(resumen, n),
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).padding(14.dp)
+            modifier = Modifier.fillMaxWidth().tarjeta().padding(14.dp)
         )
 
-        BotonPrincipal("↻  Reintentar", habilitado = true, alPulsar = alReintentar)
+        BotonPrincipal("Reintentar", habilitado = true, alPulsar = alReintentar)
         BotonSecundario("Cambiar dificultad", alCambiarDificultad)
         TextButton(onClick = alInicio) { Text("Volver al inicio") }
     }
@@ -117,7 +119,7 @@ fun PantallaTiempoAgotado(
 @Composable
 private fun RowScope.Dato(valor: String, etiqueta: String, color: Color) {
     Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(vertical = 12.dp),
+        Modifier.weight(1f).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)

@@ -128,8 +128,10 @@ fun PantallaRecortar(
         Spacer(Modifier.height(20.dp))
         Row(
             Modifier.fillMaxWidth().padding(bottom = 28.dp),
-            horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
         ) {
+            BotonHerramienta("↻", "Rotar") { vm.rotar() }
+            BotonHerramienta("⇄", "Voltear") { vm.voltear() }
             BotonHerramienta("⌗", "Cuadrícula") { vm.elegirCuadricula(if (n >= 5) 3 else n + 1) }
             BotonHerramienta("↺", "Restablecer") { marco = imagen?.let { MarcoRecorte(it.width, it.height) } }
         }

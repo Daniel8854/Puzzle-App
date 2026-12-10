@@ -16,8 +16,10 @@ data class ImagenCatalogo(
     val origen: String,
     val licencia: String,
     val ubicacion: Ubicacion,
-    /** Archivo en assets o ruta local, según [ubicacion]. */
-    val ruta: String
+    /** Archivo en assets o ruta local, según [ubicacion]; en las de la nube, la dirección para bajarla. */
+    val ruta: String,
+    /** Dirección de una miniatura para el listado en línea (vacía en las incluidas). */
+    val vista: String = ""
 ) {
     val disponibleSinConexion: Boolean get() = ubicacion != Ubicacion.EN_LA_NUBE
 
@@ -37,19 +39,6 @@ data class ImagenCatalogo(
                     ruta = "catalogo/" + o.getString("archivo")
                 )
             }
-        }
-
-        /**
-         * Une las imágenes incluidas, las descargadas y las de la nube sin repetir:
-         * si una imagen de la nube ya está descargada, se usa la copia local.
-         */
-        fun combinar(
-            incluidas: List<ImagenCatalogo>,
-            descargadas: List<ImagenCatalogo>,
-            enLaNube: List<ImagenCatalogo>
-        ): List<ImagenCatalogo> {
-            val vistas = mutableSetOf<String>()
-            return (incluidas + descargadas + enLaNube).filter { vistas.add(it.id) }
         }
     }
 }

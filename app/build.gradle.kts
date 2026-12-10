@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -25,6 +27,15 @@ android {
         versionName = "0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Clave de la API de Pixabay (imágenes en línea): va en local.properties como
+        // PIXABAY_API_KEY=... y no se sube al repositorio. Sin ella la app usa solo las imágenes incluidas.
+        val local = Properties().apply {
+            val archivo = rootProject.file("local.properties")
+            if (archivo.exists()) archivo.inputStream().use { load(it) }
+        }
+        val clavePixabay = local.getProperty("PIXABAY_API_KEY") ?: System.getenv("PIXABAY_API_KEY") ?: ""
+        buildConfigField("String", "PIXABAY_API_KEY", "\"${clavePixabay.trim()}\"")
     }
 
     buildTypes {
@@ -41,6 +52,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -92,6 +104,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // org.json de verdad: el de android.jar es un molde vacío en las pruebas locales (FuentePixabayTest).
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -202,7 +202,7 @@ private fun Pieza(
         if (mostrarNumero) {
             Text(
                 "$pieza",
-                color = Color.White,
+                color = if (imagen == null) MaterialTheme.colorScheme.onPrimary else Color.White,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = if (imagen != null) Modifier.align(Alignment.TopStart).padding(4.dp) else Modifier

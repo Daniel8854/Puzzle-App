@@ -1,7 +1,12 @@
 package co.edu.univalle.puzzle.motor
 
 object Pistas {
-    const val MAXIMO = 2
+    /** Pistas que se pueden pedir en una partida según el tamaño: 3 en 3×3, 5 en 4×4 y 8 en 5×5 (RF-15). */
+    fun maximo(tamano: Int): Int = when (tamano) {
+        3 -> 3
+        4 -> 5
+        else -> 8
+    }
 
     fun siguiente(tamano: Int, camino: List<Int>, jugadas: List<Int>): Int? {
         val recorrido = ArrayList<Tablero>()

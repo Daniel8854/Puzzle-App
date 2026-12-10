@@ -125,8 +125,10 @@ class RepositorioFotos(context: Context) : AlmacenFotos {
     private fun comprimir(origen: Uri): ByteArray {
         val resolver = app.contentResolver
         val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(origen)?.use { BitmapFactory.decodeStream(it, null, limites) }
-            ?: error("No se pudo abrir la foto")
+        // Con inJustDecodeBounds decodeStream siempre devuelve null: el tamaño queda en [limites].
+        val abierta = resolver.openInputStream(origen)?.use { BitmapFactory.decodeStream(it, null, limites); true }
+        check(abierta == true) { "No se pudo abrir la foto" }
+        check(limites.outWidth > 0 && limites.outHeight > 0) { "La foto no es una imagen válida" }
         val opciones = BitmapFactory.Options().apply {
             inSampleSize = Compresion.submuestreo(limites.outWidth, limites.outHeight)
         }

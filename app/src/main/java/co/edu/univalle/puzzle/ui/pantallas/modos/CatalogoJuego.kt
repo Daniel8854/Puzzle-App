@@ -4,6 +4,7 @@ import android.content.Context
 import co.edu.univalle.puzzle.datos.ranking.SincronizadorResultados
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import co.edu.univalle.puzzle.datos.catalogo.FuentePixabay
 import co.edu.univalle.puzzle.datos.catalogo.ImagenCatalogo
 import co.edu.univalle.puzzle.datos.catalogo.RepositorioCatalogo
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
@@ -25,6 +26,15 @@ interface CatalogoJuego {
     suspend fun descargar(imagen: ImagenCatalogo): ImagenCatalogo
     suspend fun buscarLocal(id: String): ImagenCatalogo?
     suspend fun cargar(imagen: ImagenCatalogo): ImageBitmap?
+
+    /** true cuando la app tiene la clave de la API y se pueden buscar más imágenes en internet. */
+    val enLineaDisponible: Boolean get() = false
+
+    /** Busca imágenes en internet (Pixabay). Falla si no hay conexión. */
+    suspend fun buscarEnLinea(consulta: String, pagina: Int): List<ImagenCatalogo> = emptyList()
+
+    /** Imagen al azar de la API, ya bajada, sin repetir las [excluir]; null sin conexión o sin clave. */
+    suspend fun imagenAleatoriaEnLinea(excluir: List<String> = emptyList()): String? = null
 }
 
 /**
@@ -35,18 +45,26 @@ fun interface RegistroResultados {
     suspend fun registrar(modo: String, dificultad: Int, imagenId: String, semilla: Long, resultado: ResultadoPartida): ResumenPartida
 }
 
+/** Catálogo con la API de Pixabay (si la clave está en local.properties) y las imágenes incluidas. */
+fun repositorioCatalogo(context: Context): RepositorioCatalogo =
+    RepositorioCatalogo(context.applicationContext, FuentePixabay(co.edu.univalle.puzzle.BuildConfig.PIXABAY_API_KEY))
+
 /**
  * Catálogo real: el repositorio de T-71. Las fotos propias («foto:7») se buscan en Mis fotos (T-48)
  * y nunca se listan en [todas], así no salen en la imagen automática ni en los duelos (RNF-15).
  */
 fun catalogoJuego(context: Context): CatalogoJuego {
-    val repositorio = RepositorioCatalogo(context.applicationContext)
+    val repositorio = repositorioCatalogo(context)
     val fotos = RepositorioFotos(context.applicationContext)
     return object : CatalogoJuego {
+        override val enLineaDisponible get() = repositorio.enLineaDisponible
         override suspend fun todas() = repositorio.todas()
+        override suspend fun buscarEnLinea(consulta: String, pagina: Int) = repositorio.buscarEnLinea(consulta, pagina)
+        override suspend fun imagenAleatoriaEnLinea(excluir: List<String>) = repositorio.imagenAleatoriaEnLinea(excluir = excluir)
         override suspend fun descargar(imagen: ImagenCatalogo) = repositorio.descargar(imagen)
         override suspend fun buscarLocal(id: String): ImagenCatalogo? {
-            if (!esFotoPropia(id)) return repositorio.buscarLocal(id)
+            // Una imagen de Pixabay que el teléfono aún no tiene (duelo) se baja por su id.
+            if (!esFotoPropia(id)) return repositorio.resolver(id)
             val foto = fotos.porIdDeJuego(id) ?: return null
             return ImagenCatalogo(id, foto.nombre.ifBlank { "Mi foto" }, "", "", "", Ubicacion.DESCARGADA, foto.rutaRecorte ?: foto.rutaLocal)
         }

@@ -12,9 +12,9 @@ class OpcionesJuegoTest {
     @Test
     fun `clasico no tiene limite y contrarreloj usa 3, 6 y 12 minutos (RF-20)`() {
         assertNull(ModoJuego.CLASICO.limiteMs(Dificultad.MEDIO))
-        assertEquals(180_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.FACIL))
-        assertEquals(360_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.MEDIO))
-        assertEquals(720_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.DIFICIL))
+        assertEquals(300_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.FACIL))
+        assertEquals(600_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.MEDIO))
+        assertEquals(900_000L, ModoJuego.CONTRARRELOJ.limiteMs(Dificultad.DIFICIL))
     }
 
     @Test
