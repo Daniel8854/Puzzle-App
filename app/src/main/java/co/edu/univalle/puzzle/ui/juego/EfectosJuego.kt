@@ -10,10 +10,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.datos.catalogo.Sonidos
 import co.edu.univalle.puzzle.datos.local.Preferencias
-import co.edu.univalle.puzzle.datos.local.RepositorioPreferencias
-import co.edu.univalle.puzzle.datos.local.SesionLocal
 
 /** Sonidos y vibración del juego; cada uno respeta su interruptor de Configuración (RF-49). */
 class EfectosJuego internal constructor(
@@ -32,14 +31,14 @@ class EfectosJuego internal constructor(
     fun victoria() = sonidos.reproducir(Sonidos.Tipo.VICTORIA, ajustes.value.sonidos)
 }
 
-/** Crea los efectos de la pantalla y libera los sonidos al salir de ella. */
+/** Crea los efectos de la pantalla (las opciones de sonido y vibración las da el ViewModel) y libera los sonidos al salir de ella. */
 @Composable
 fun rememberEfectos(): EfectosJuego {
     val context = LocalContext.current.applicationContext
     val sonidos = remember { Sonidos(context) }
     DisposableEffect(sonidos) { onDispose { sonidos.liberar() } }
-    val ajustes = remember { RepositorioPreferencias(context).de(SesionLocal.cuentaId.value) }
-        .collectAsStateWithLifecycle(initialValue = Preferencias())
+    val vm: AjustesJuegoViewModel = viewModel(key = "ajustes_juego", factory = AjustesJuegoViewModel.fabrica(context))
+    val ajustes = vm.preferencias.collectAsStateWithLifecycle()
     val vibracion = LocalHapticFeedback.current
     return remember(sonidos, vibracion, ajustes) { EfectosJuego(sonidos, vibracion, ajustes) }
 }

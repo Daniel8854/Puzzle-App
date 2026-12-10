@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import co.edu.univalle.puzzle.datos.nube.Nube
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,8 +19,6 @@ import co.edu.univalle.puzzle.ui.acceso.PantallaCompletarPerfil
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.datos.cuenta.ServicioCuentaFirebase
-import co.edu.univalle.puzzle.datos.local.ModoInvitado
-import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.ui.acceso.LoginViewModel
 import co.edu.univalle.puzzle.ui.acceso.PantallaLogin
 import co.edu.univalle.puzzle.ui.acceso.PantallaRecuperar
@@ -80,11 +77,12 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
     val nav = rememberNavController()
     val context = LocalContext.current
     val cuenta = remember { ServicioCuentaFirebase(context.applicationContext) }
+    val sesion: SesionViewModel = viewModel(factory = SesionViewModel.fabrica(context) { cuenta.perfilPendiente })
     val volver: () -> Unit = { nav.popBackStack() }
     val crearCuenta: () -> Unit = { nav.navigate(Rutas.REGISTRO) }
     // Quien entra con Google por primera vez completa su perfil antes de ir a Inicio (T-16).
     val entrarOCompletar: () -> Unit = {
-        if (cuenta.perfilPendiente) {
+        if (sesion.perfilPendiente) {
             nav.navigate(Rutas.COMPLETAR_PERFIL) { popUpTo(0) { inclusive = true } }
         } else {
             // Tras iniciar sesión o registrarse no se vuelve atrás (p. ej. al Perfil de invitado).
@@ -125,8 +123,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 alIrARegistro = { nav.navigate(Rutas.REGISTRO) },
                 alIrARecuperar = { nav.navigate(Rutas.RECUPERAR) },
                 alJugarComoInvitado = {
-                    SesionLocal.usarInvitado()
-                    ModoInvitado.fijar(context, true)
+                    sesion.jugarComoInvitado()
                     nav.irAInicio()
                 }
             )
@@ -167,8 +164,8 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
 
         // ---------- Juego ----------
         composable(Rutas.INICIO) {
-            val cuentaActual by SesionLocal.cuentaId.collectAsStateWithLifecycle()
-            if (cuentaActual != SesionLocal.INVITADO) {
+            val esInvitado by sesion.esInvitado.collectAsStateWithLifecycle()
+            if (!esInvitado) {
                 PedirPermisoNotificaciones()
                 LaunchedEffect(rutaPendiente) {
                     rutaPendiente?.let { ruta ->
@@ -183,7 +180,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                     alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId, j.continuar)) }
                 )
                 // 15b (T-37): aviso del desafío recibido con la app abierta, sobre la barra inferior.
-                if (cuentaActual != SesionLocal.INVITADO && Nube.disponible(LocalContext.current)) {
+                if (!esInvitado && sesion.nubeDisponible) {
                     AvisoDesafio(
                         alVer = { id -> nav.navigate(Rutas.desafio(id)) },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 96.dp)

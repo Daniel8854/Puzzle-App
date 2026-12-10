@@ -55,6 +55,7 @@ import co.edu.univalle.puzzle.ui.pantallas.duelo.UltimosDuelos
 import co.edu.univalle.puzzle.dominio.ranking.TablaRanking
 import co.edu.univalle.puzzle.ui.navegacion.Rutas
 import co.edu.univalle.puzzle.ui.pantallas.BarraInferior
+import co.edu.univalle.puzzle.ui.pantallas.duelo.MiJugadorViewModel
 
 /** 12 · Perfil (T-57, RF-45). */
 @Composable
@@ -65,8 +66,8 @@ fun PantallaPerfil(alNavegar: (String) -> Unit, alEditar: () -> Unit = {}) {
     // Al volver de «Editar perfil» se lee de nuevo el nombre y el avatar.
     LaunchedEffect(Unit) { vm.alMostrar() }
     // Mientras llega el perfil de la nube se usa el que ya está en memoria (si no, se vería un «Jugador» genérico un instante).
-    val yo by co.edu.univalle.puzzle.datos.perfil.MiJugador.actual.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { co.edu.univalle.puzzle.datos.perfil.MiJugador.cargar() }
+    val miJugador: MiJugadorViewModel = viewModel(key = "mi_jugador", factory = MiJugadorViewModel.fabrica())
+    val yo by miJugador.jugador.collectAsStateWithLifecycle()
     Scaffold(
         bottomBar = { BarraInferior(Rutas.PERFIL, alNavegar) },
         containerColor = MaterialTheme.colorScheme.background,

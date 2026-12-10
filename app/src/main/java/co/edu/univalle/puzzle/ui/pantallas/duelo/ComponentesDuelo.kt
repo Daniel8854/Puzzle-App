@@ -15,10 +15,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,8 +31,6 @@ import co.edu.univalle.puzzle.datos.duelo.FuenteDuelos
 import co.edu.univalle.puzzle.datos.duelo.RepositorioDuelos
 import co.edu.univalle.puzzle.dominio.amigos.JugadorEncontrado
 import co.edu.univalle.puzzle.dominio.duelo.Desafios
-import co.edu.univalle.puzzle.datos.nube.Nube
-import co.edu.univalle.puzzle.datos.perfil.MiJugador
 import co.edu.univalle.puzzle.ui.pantallas.perfil.AvatarPerfil
 
 val NaranjaDuelo = Color(0xFFF2A93B)
@@ -78,9 +76,9 @@ fun fuenteDuelos(context: Context): FuenteDuelos = RepositorioDuelos(co.edu.univ
  */
 @Composable
 fun miJugador(): JugadorEncontrado {
-    LaunchedEffect(Unit) { MiJugador.cargar() }
-    val yo by MiJugador.actual.collectAsState()
-    return yo?.takeIf { it.uid == Nube.uid } ?: JugadorEncontrado("", "Tú", 0)
+    val vm: MiJugadorViewModel = viewModel(key = "mi_jugador", factory = MiJugadorViewModel.fabrica())
+    val yo by vm.jugador.collectAsStateWithLifecycle()
+    return yo ?: JugadorEncontrado("", "Tú", 0)
 }
 
 /** Avatar del jugador (su foto si la puso, o su personaje); sin jugador muestra un círculo vacío con «?» (25b). */
