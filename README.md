@@ -45,6 +45,18 @@ dibuja el estado que expone su ViewModel y le avisa de las acciones del usuario.
 3. Esperar a que Gradle sincronice. Android Studio crea `local.properties` solo (no se sube al repositorio).
 4. Ejecutar la configuración `app` en un emulador o teléfono.
 
+### Imágenes en línea (Pixabay)
+
+Al elegir imagen (modos y duelos) hay una pestaña «En línea» con fotos de Pixabay. Necesita una clave
+gratuita: créala en <https://pixabay.com/api/docs/> y agrégala en `local.properties` (no se sube al repositorio):
+
+```
+PIXABAY_API_KEY=tu_clave_aqui
+```
+
+También se lee de la variable de entorno `PIXABAY_API_KEY`. Sin clave la app funciona igual con las
+imágenes incluidas y con las fotos propias; la pestaña «En línea» solo avisa que falta la clave.
+
 ### Firebase (cuando se configure en T-13)
 
 El archivo `app/google-services.json` **no se sube** al repositorio. Cada integrante lo descarga desde

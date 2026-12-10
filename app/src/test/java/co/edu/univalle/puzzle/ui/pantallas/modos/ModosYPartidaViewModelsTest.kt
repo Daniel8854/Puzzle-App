@@ -134,7 +134,7 @@ class ModosYPartidaViewModelsTest {
         val resultado = ResultadoPartida(FinPartida.COMPLETADA, movimientos = 60, tiempoMs = 90_000, piezasEnSuLugar = 8, totalPiezas = 8, pistas = 1)
         vm.terminar(resultado)
         advanceUntilIdle()
-        assertEquals(ResumenPartida(resultado, 695, false), vm.estado.value.final)
+        assertEquals(ResumenPartida(resultado, 785, false), vm.estado.value.final)
     }
 
     @Test

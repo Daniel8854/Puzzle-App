@@ -17,13 +17,13 @@ object Rutas {
 
     // Juego
     const val INICIO = "inicio"
-    const val MODOS = "modos"
+    /** Elegir imagen (incluida o en línea) para un modo y dificultad ya decididos. */
+    const val ELEGIR_IMAGEN = "elegir_imagen/{modo}/{dificultad}"
     const val COMO_SE_JUEGA = "como_se_juega"
     const val PARTIDA = "partida/{modo}/{dificultad}/{imagenId}?continuar={continuar}"
 
     // Fotos
     const val MIS_FOTOS = "mis_fotos"
-    const val PERMISO_FOTOS = "permiso_fotos"
     const val NUEVA_FOTO = "nueva_foto"
     const val RECORTAR = "recortar/{fotoId}"
     const val NUEVO_PUZZLE = "nuevo_puzzle/{fotoId}"
@@ -31,9 +31,15 @@ object Rutas {
     // Amigos y secciones en línea
     const val AMIGOS = "amigos"
     const val MIS_AMIGOS = "mis_amigos"
+    /** Mis amigos; con retar=true el encabezado pregunta a quién retar. */
+    const val MIS_AMIGOS_RUTA = "mis_amigos?retar={retar}"
+    /** Perfil de un amigo: su ficha, el cara a cara y el botón Retar. */
+    const val PERFIL_AMIGO = "perfil_amigo/{uid}"
     /** Mis duelos (17): también la abre la notificación de un desafío. */
     const val DUELO = "duelo"
     const val CREAR_DESAFIO = "crear_desafio"
+    /** Crear desafío con un amigo ya elegido (opcional). */
+    const val CREAR_DESAFIO_RUTA = "crear_desafio?amigo={amigo}"
     /** Rival al azar (T-44, RF-32). */
     const val BUSCAR_RIVAL = "buscar_rival"
     const val DESAFIO = "desafio/{dueloId}"
@@ -48,6 +54,14 @@ object Rutas {
 
     fun partida(modo: String, dificultad: Int, imagenId: String, continuar: Boolean = false) =
         "partida/$modo/$dificultad/${Uri.encode(imagenId)}?continuar=$continuar"
+
+    fun misAmigosParaRetar() = "mis_amigos?retar=true"
+
+    fun perfilAmigo(uid: String) = "perfil_amigo/${Uri.encode(uid)}"
+
+    fun crearDesafio(uid: String) = "crear_desafio?amigo=${Uri.encode(uid)}"
+
+    fun elegirImagen(modo: String, dificultad: Int) = "elegir_imagen/$modo/$dificultad"
 
     fun recortar(fotoId: Long) = "recortar/$fotoId"
 

@@ -17,10 +17,10 @@ import co.edu.univalle.puzzle.notificaciones.PedirPermisoNotificaciones
 import co.edu.univalle.puzzle.datos.cuenta.SelectorGoogle
 import co.edu.univalle.puzzle.ui.acceso.CompletarPerfilViewModel
 import co.edu.univalle.puzzle.ui.acceso.PantallaCompletarPerfil
-import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.datos.cuenta.ServicioCuentaFirebase
+import co.edu.univalle.puzzle.datos.local.ModoInvitado
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.ui.acceso.LoginViewModel
 import co.edu.univalle.puzzle.ui.acceso.PantallaLogin
@@ -38,7 +38,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import co.edu.univalle.puzzle.ui.pantallas.PantallaEnConstruccion
 import co.edu.univalle.puzzle.ui.pantallas.PantallaInicio
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaAgregarAmigo
 import co.edu.univalle.puzzle.ui.pantallas.duelo.AvisoDesafio
@@ -53,12 +52,15 @@ import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaMisDuelos
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaPartidaDuelo
 import co.edu.univalle.puzzle.ui.pantallas.duelo.PantallaSalaDuelo
 import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaMisAmigos
+import co.edu.univalle.puzzle.ui.pantallas.amigos.PantallaPerfilAmigo
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevaFoto
-import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaPermisoFotos
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaNuevoPuzzle
 import co.edu.univalle.puzzle.ui.pantallas.fotos.PantallaRecortar
 import co.edu.univalle.puzzle.ui.pantallas.misfotos.PantallaMisFotos
+import co.edu.univalle.puzzle.ui.pantallas.modos.Eleccion
+import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.PantallaModos
+import co.edu.univalle.puzzle.ui.pantallas.modos.dificultadDe
 import co.edu.univalle.puzzle.ui.pantallas.configuracion.PantallaConfiguracion
 import co.edu.univalle.puzzle.ui.pantallas.configuracion.PantallaEliminarCuenta
 import co.edu.univalle.puzzle.ui.pantallas.partida.PantallaComoSeJuega
@@ -83,9 +85,10 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
     // Quien entra con Google por primera vez completa su perfil antes de ir a Inicio (T-16).
     val entrarOCompletar: () -> Unit = {
         if (cuenta.perfilPendiente) {
-            nav.navigate(Rutas.COMPLETAR_PERFIL) { popUpTo(Rutas.LOGIN) { inclusive = true } }
+            nav.navigate(Rutas.COMPLETAR_PERFIL) { popUpTo(0) { inclusive = true } }
         } else {
-            nav.irAInicio()
+            // Tras iniciar sesión o registrarse no se vuelve atrás (p. ej. al Perfil de invitado).
+            nav.navigate(Rutas.INICIO) { popUpTo(0) { inclusive = true } }
         }
     }
 
@@ -94,7 +97,12 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         // ---------- Primer uso (T-21, RF-06): splash y, solo la primera vez, la bienvenida ----------
         composable(Rutas.SPLASH) {
             PantallaSplash { destino ->
-                val ruta = if (destino == DestinoInicial.BIENVENIDA) Rutas.BIENVENIDA else Rutas.LOGIN
+                // Con la sesión abierta se va directo a Inicio: el login no debe verse ni un instante.
+                val ruta = when (destino) {
+                    DestinoInicial.INICIO -> Rutas.INICIO
+                    DestinoInicial.BIENVENIDA -> Rutas.BIENVENIDA
+                    DestinoInicial.ACCESO -> Rutas.LOGIN
+                }
                 nav.navigate(ruta) { popUpTo(Rutas.SPLASH) { inclusive = true } }
             }
         }
@@ -118,6 +126,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 alIrARecuperar = { nav.navigate(Rutas.RECUPERAR) },
                 alJugarComoInvitado = {
                     SesionLocal.usarInvitado()
+                    ModoInvitado.fijar(context, true)
                     nav.irAInicio()
                 }
             )
@@ -129,6 +138,13 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 // Con correo el perfil queda completo y va a Inicio; con Google puede faltar completarlo.
                 alRegistrado = { entrarOCompletar() },
                 alVolver = volver,
+                // Si el acceso ya está en el historial se vuelve a él; si se llegó desde el Perfil de invitado
+                // se abre el login en lugar de regresar a la pantalla "Necesitas una cuenta".
+                alIrALogin = {
+                    if (!nav.popBackStack(Rutas.LOGIN, false)) {
+                        nav.navigate(Rutas.LOGIN) { popUpTo(Rutas.REGISTRO) { inclusive = true } }
+                    }
+                },
                 alVerPrivacidad = { nav.navigate(Rutas.PRIVACIDAD) },
                 alContinuarConGoogle = {
                     vm.continuarConGoogle { SelectorGoogle.pedirToken(context) }
@@ -178,14 +194,23 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         composable(Rutas.COMO_SE_JUEGA) {
             PantallaComoSeJuega(alEntendido = { volver() })
         }
-        composable(Rutas.MODOS) {
+        composable(
+            Rutas.ELEGIR_IMAGEN,
+            arguments = listOf(
+                navArgument("modo") { type = NavType.StringType },
+                navArgument("dificultad") { type = NavType.IntType }
+            )
+        ) { entrada ->
+            val modo = entrada.arguments?.getString("modo").orEmpty()
+            val dificultad = entrada.arguments?.getInt("dificultad") ?: 3
             PantallaModos(
                 alVolver = volver,
-                alJugar = { modo, dificultad, imagenId ->
-                    nav.navigate(Rutas.partida(modo, dificultad, imagenId))
+                // La partida nueva reemplaza a la que estaba en curso (si se vino de Pausa).
+                alJugar = { m, d, imagenId ->
+                    nav.navigate(Rutas.partida(m, d, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
                 },
-                alDesafiar = { nav.navigate(Rutas.DUELO) },
-                alMisFotos = { nav.navigate(Rutas.MIS_FOTOS) }
+                alUsarMiFoto = { nav.navigate(Rutas.NUEVA_FOTO) },
+                inicial = Eleccion(ModoJuego.desde(modo), dificultadDe(dificultad))
             )
         }
         composable(
@@ -208,29 +233,20 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 alSiguiente = { modo, dificultad, imagenId ->
                     nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }
                 },
-                alRetar = { nav.navigate(Rutas.DUELO) { popUpTo(Rutas.INICIO) } },
+                alRetar = { nav.navigate(Rutas.misAmigosParaRetar()) { popUpTo(Rutas.INICIO) } },
                 alInicio = { nav.popBackStack(Rutas.INICIO, inclusive = false) },
-                alCambiarDificultad = { nav.navigate(Rutas.MODOS) { popUpTo(Rutas.INICIO) } }
+                alCambiarDificultad = { nav.popBackStack(Rutas.INICIO, inclusive = false) },
+                alJuegoNuevo = { m, d -> nav.navigate(Rutas.elegirImagen(m, d)) }
             )
         }
 
         // ---------- Fotos ----------
         composable(Rutas.MIS_FOTOS) {
             PantallaMisFotos(
-                alAgregarFoto = { nav.navigate(Rutas.PERMISO_FOTOS) },
+                alAgregarFoto = { nav.navigate(Rutas.NUEVA_FOTO) },
                 alVolver = volver,
                 alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId)) },
                 alNavegar = { ruta -> nav.navigate(ruta) { launchSingleTop = true } }
-            )
-        }
-        composable(Rutas.PERMISO_FOTOS) {
-            PantallaPermisoFotos(
-                alConcedido = {
-                    nav.navigate(Rutas.NUEVA_FOTO) {
-                        popUpTo(Rutas.PERMISO_FOTOS) { inclusive = true }
-                    }
-                },
-                alVolver = volver
             )
         }
         composable(Rutas.NUEVA_FOTO) {
@@ -273,54 +289,68 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
 
         // ---------- Secciones que requieren cuenta ----------
         composable(Rutas.AMIGOS) {
-            SeccionProtegida("Amigos", crearCuenta, volver) {
-                PantallaAgregarAmigo(
-                    alVerAmigos = { nav.navigate(Rutas.MIS_AMIGOS) },
-                    alVolver = volver
+            SeccionProtegida("Amigos", crearCuenta) {
+                PantallaAgregarAmigo(alVerAmigos = { nav.navigate(Rutas.MIS_AMIGOS) })
+            }
+        }
+        composable(
+            Rutas.MIS_AMIGOS_RUTA,
+            arguments = listOf(navArgument("retar") { type = NavType.BoolType; defaultValue = false })
+        ) { entrada ->
+            SeccionProtegida("Amigos", crearCuenta) {
+                PantallaMisAmigos(
+                    alAgregar = { nav.navigate(Rutas.AMIGOS) },
+                    alAbrirAmigo = { uid -> nav.navigate(Rutas.perfilAmigo(uid)) },
+                    alRetar = { uid -> nav.navigate(Rutas.crearDesafio(uid)) },
+                    retando = entrada.arguments?.getBoolean("retar") ?: false
                 )
             }
         }
-        composable(Rutas.MIS_AMIGOS) {
-            SeccionProtegida("Amigos", crearCuenta, volver) {
-                PantallaMisAmigos(alAgregar = { nav.navigate(Rutas.AMIGOS) }, alVolver = volver)
+        composable(Rutas.PERFIL_AMIGO, arguments = listOf(navArgument("uid") { type = NavType.StringType })) { entrada ->
+            val uid = Uri.decode(entrada.arguments?.getString("uid").orEmpty())
+            SeccionProtegida("Amigos", crearCuenta) {
+                PantallaPerfilAmigo(uid, alRetar = { nav.navigate(Rutas.crearDesafio(it)) })
             }
         }
         // T-37: Mis duelos (17) con los desafíos recibidos y enviados, y el detalle (15, 15c).
         composable(Rutas.DUELO) {
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaMisDuelos(
-                    alNuevoDuelo = { nav.navigate(Rutas.CREAR_DESAFIO) },
+                    alNuevoDuelo = { nav.navigate(Rutas.misAmigosParaRetar()) },
                     alRivalAlAzar = { nav.navigate(Rutas.BUSCAR_RIVAL) },
                     alVerDesafio = { id -> nav.navigate(Rutas.desafio(id)) },
-                    alAbrirSala = { id -> nav.navigate(Rutas.salaDuelo(id)) },
-                    alVolver = volver
+                    alAbrirSala = { id -> nav.navigate(Rutas.salaDuelo(id)) }
                 )
             }
         }
         // T-44: rival al azar; al emparejar, los dos pasan a la sala (16).
         composable(Rutas.BUSCAR_RIVAL) {
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaBuscarRival(
-                    alEmparejado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } },
+                    alEmparejado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.INICIO) } },
                     alVolver = volver
                 )
             }
         }
         composable(Rutas.DESAFIO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
             val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaDesafioRecibido(
                     dueloId,
-                    alAbrirSala = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } },
+                    alAbrirSala = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.INICIO) } },
                     alVolver = volver
                 )
             }
         }
         // T-36: crear el desafío (07, o 25b sin amigos) y esperar la respuesta en la sala (16).
-        composable(Rutas.CREAR_DESAFIO) {
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+        composable(
+            Rutas.CREAR_DESAFIO_RUTA,
+            arguments = listOf(navArgument("amigo") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entrada ->
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaCrearDesafio(
-                    alEnviado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } },
+                    amigoInicial = entrada.arguments?.getString("amigo")?.let(Uri::decode),
+                    alEnviado = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.INICIO) } },
                     alAgregarAmigos = { nav.navigate(Rutas.AMIGOS) },
                     alVolver = volver
                 )
@@ -328,36 +358,36 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
         composable(Rutas.SALA_DUELO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
             val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaSalaDuelo(
                     dueloId,
                     alSalir = volver,
-                    alEmpezar = { id -> nav.navigate(Rutas.partidaDuelo(id)) { popUpTo(Rutas.DUELO) } }
+                    alEmpezar = { id -> nav.navigate(Rutas.partidaDuelo(id)) { popUpTo(Rutas.INICIO) } }
                 )
             }
         }
         // T-38: el tablero del duelo después de la cuenta regresiva.
         composable(Rutas.PARTIDA_DUELO, arguments = listOf(navArgument("dueloId") { type = NavType.StringType })) { entrada ->
             val dueloId = entrada.arguments?.getString("dueloId").orEmpty()
-            SeccionProtegida("Duelo VS", crearCuenta, volver) {
+            SeccionProtegida("Duelo VS", crearCuenta) {
                 PantallaPartidaDuelo(
                     dueloId,
                     alSalir = volver,
                     alInicio = { nav.irAInicio() },
                     // T-42: la revancha abre la sala del nuevo desafío.
-                    alRevancha = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.DUELO) } }
+                    alRevancha = { id -> nav.navigate(Rutas.salaDuelo(id)) { popUpTo(Rutas.INICIO) } }
                 )
             }
         }
         composable(Rutas.RANKING) {
-            SeccionProtegida("Ranking", crearCuenta, volver) {
+            SeccionProtegida("Ranking", crearCuenta) {
                 // T-54: Global y Amigos por temporada.
                 PantallaRanking(alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) })
             }
         }
         // T-57: perfil con estadísticas.
         composable(Rutas.PERFIL) {
-            SeccionProtegida("Perfil", crearCuenta, volver) {
+            SeccionProtegida("Perfil", crearCuenta) {
                 PantallaPerfil(
                     alNavegar = { ruta -> if (ruta == Rutas.INICIO) nav.irAInicio() else nav.navigate(ruta) },
                     alEditar = { nav.navigate(Rutas.EDITAR_PERFIL) }
@@ -366,13 +396,13 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
         }
         // T-60: los últimos 20 duelos.
         composable(Rutas.HISTORIAL_DUELOS) {
-            SeccionProtegida("Duelos", crearCuenta, volver) {
+            SeccionProtegida("Duelos", crearCuenta) {
                 PantallaHistorialDuelos(alVolver = volver)
             }
         }
         // T-58: editar nombre y avatar.
         composable(Rutas.EDITAR_PERFIL) {
-            SeccionProtegida("Perfil", crearCuenta, volver) {
+            SeccionProtegida("Perfil", crearCuenta) {
                 PantallaEditarPerfil(alGuardar = volver, alVolver = volver)
             }
         }

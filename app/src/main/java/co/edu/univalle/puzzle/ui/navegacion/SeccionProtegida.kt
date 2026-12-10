@@ -33,18 +33,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
 import co.edu.univalle.puzzle.ui.acceso.EncabezadoAcceso
+import co.edu.univalle.puzzle.ui.tema.AvatarIlustrado
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
+import co.edu.univalle.puzzle.ui.tema.flota
+import co.edu.univalle.puzzle.ui.tema.ondas
 
 @Composable
 fun SeccionProtegida(
     titulo: String,
     alCrearCuenta: () -> Unit,
-    alVolver: () -> Unit,
     contenido: @Composable () -> Unit
 ) {
     val cuenta by SesionLocal.cuentaId.collectAsStateWithLifecycle()
     if (cuenta == SesionLocal.INVITADO) {
-        FuncionBloqueada(titulo, alCrearCuenta, alVolver)
+        FuncionBloqueada(titulo, alCrearCuenta)
     } else {
         contenido()
     }
@@ -57,29 +59,35 @@ private fun subtituloDe(titulo: String) = when (titulo) {
     else -> null
 }
 
+private fun emojiDe(titulo: String) = when (titulo) {
+    "Duelo VS", "Duelos" -> "⚔"
+    "Amigos" -> "👥"
+    "Ranking" -> "🏆"
+    else -> "🔒"
+}
+
 @Composable
-fun FuncionBloqueada(titulo: String, alCrearCuenta: () -> Unit, alVolver: () -> Unit) {
+fun FuncionBloqueada(titulo: String, alCrearCuenta: () -> Unit) {
     Column(
         Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.fillMaxWidth()) { EncabezadoAcceso(titulo, subtituloDe(titulo), alVolver) }
+        Box(Modifier.fillMaxWidth()) { EncabezadoAcceso(titulo, subtituloDe(titulo), emojiDe(titulo)) }
         Spacer(Modifier.height(40.dp))
         Box(
-            Modifier.size(190.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size(190.dp).ondas(MaterialTheme.colorScheme.primary, aros = 2).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(Color(0xFFF2A93B)),
-                    contentAlignment = Alignment.Center
-                ) { Text("J", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                Box(Modifier.flota(5.dp, 2000)) { AvatarIlustrado(1, 64.dp) }
                 val morado = MaterialTheme.colorScheme.primary
                 Box(
                     Modifier
-                        .size(52.dp)
+                        .flota(5.dp, 2600)
+                        .size(64.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(MaterialTheme.colorScheme.surface)
                         .drawBehind {
                             drawCircle(
                                 morado,
@@ -87,7 +95,7 @@ fun FuncionBloqueada(titulo: String, alCrearCuenta: () -> Unit, alVolver: () -> 
                             )
                         },
                     contentAlignment = Alignment.Center
-                ) { Text("?", color = morado, fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                ) { Text("?", color = morado, fontWeight = FontWeight.Bold, fontSize = 26.sp) }
             }
         }
         Spacer(Modifier.height(28.dp))
@@ -105,4 +113,4 @@ fun FuncionBloqueada(titulo: String, alCrearCuenta: () -> Unit, alVolver: () -> 
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 760, name = "26 · Invitado · Función bloqueada")
 @Composable
-private fun VistaBloqueada() = PuzzleTheme { FuncionBloqueada("Duelo VS", {}, {}) }
+private fun VistaBloqueada() = PuzzleTheme { FuncionBloqueada("Duelo VS", {}) }

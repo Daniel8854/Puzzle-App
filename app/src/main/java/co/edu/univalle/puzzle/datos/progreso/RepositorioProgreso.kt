@@ -70,7 +70,6 @@ class RepositorioProgreso(context: Context) {
     /** Partida guardada al salir o pausar, para «Continuar» en Inicio (T-26, RNF-11). */
     fun partidaEnCursoFlujo(): Flow<PartidaGuardada?> = bd.partidas().deCuentaFlujo(SesionLocal.cuentaId.value)
 
-    suspend fun borrarEnCurso() = bd.partidas().borrar(SesionLocal.cuentaId.value)
 
     fun historial(): Flow<List<ResultadoLocal>> = bd.resultados().deCuenta(SesionLocal.cuentaId.value)
 
@@ -90,7 +89,6 @@ class RepositorioProgreso(context: Context) {
     suspend fun imagenesRecientes(limite: Int): List<String> =
         bd.resultados().imagenesRecientes(SesionLocal.cuentaId.value, limite)
 
-    fun puedeSubirALaNube(): Boolean = !SesionLocal.esInvitado
 }
 
 fun resultadoLocal(
