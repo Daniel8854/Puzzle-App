@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import co.edu.univalle.puzzle.ui.pantallas.duelo.NaranjaTexto
 import co.edu.univalle.puzzle.ui.pantallas.duelo.RojoTexto
 import co.edu.univalle.puzzle.ui.pantallas.duelo.VerdeTexto
+import co.edu.univalle.puzzle.ui.tema.EsquemaOscuro
 import co.edu.univalle.puzzle.ui.tema.Fondo
 import co.edu.univalle.puzzle.ui.tema.Morado
 import co.edu.univalle.puzzle.ui.tema.RojoError
@@ -53,5 +54,20 @@ class ContrasteTest {
             // La cabecera del resultado (09) usa el mismo tono de fondo con texto blanco.
             aa("Blanco / cabecera $n", blanco, c)
         }
+    }
+
+    @Test
+    fun `modo oscuro - textos, enlaces y botones cumplen AA`() {
+        val e = EsquemaOscuro
+        for ((n, fondo) in listOf("fondo" to e.background, "tarjeta" to e.surface, "tarjeta variante" to e.surfaceVariant)) {
+            aa("Texto principal / $n", e.onSurface, fondo)
+            aa("Texto secundario / $n", e.onSurfaceVariant, fondo)
+        }
+        aa("Enlace morado / fondo", e.primary, e.background)
+        aa("Enlace morado / tarjeta", e.primary, e.surface)
+        aa("Texto del botón / botón morado", e.onPrimary, e.primary)
+        aa("Texto / contenedor morado", e.onPrimaryContainer, e.primaryContainer)
+        aa("Error / fondo", e.error, e.background)
+        aa("Error / tarjeta", e.error, e.surface)
     }
 }

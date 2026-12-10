@@ -5,8 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
+import co.edu.univalle.puzzle.datos.cuenta.ServicioCuentaFirebase
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.ranking.SincronizadorResultados
@@ -26,14 +31,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Notificaciones.crearCanal(this)
+        // Si el sistema mató la app en segundo plano, la cuenta de Firebase sigue abierta pero la
+        // sesión local vuelve a «invitado»: se restaura antes de dibujar cualquier pantalla.
+        ServicioCuentaFirebase(applicationContext).haySesion()
         rutaPendiente.value = Notificaciones.rutaSegura(intent?.getStringExtra(Notificaciones.EXTRA_RUTA))
         escucharAvisos()
         setContent {
             PuzzleTheme {
-                NavegacionPuzzle(
-                    rutaPendiente = rutaPendiente.value,
-                    alAbrirRuta = { rutaPendiente.value = null }
-                )
+                // Fondo del tema detrás de todas las pantallas: en modo oscuro nunca se asoma el blanco.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    NavegacionPuzzle(
+                        rutaPendiente = rutaPendiente.value,
+                        alAbrirRuta = { rutaPendiente.value = null }
+                    )
+                }
             }
         }
     }
