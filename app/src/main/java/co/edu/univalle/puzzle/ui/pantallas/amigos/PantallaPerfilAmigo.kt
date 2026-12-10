@@ -21,11 +21,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,31 +54,19 @@ import co.edu.univalle.puzzle.ui.tema.ondas
 @Composable
 fun PantallaPerfilAmigo(uid: String, alRetar: (String) -> Unit) {
     val context = LocalContext.current
-    val fuente = remember { fuenteDuelos(context) }
-    var amigo by remember { mutableStateOf<JugadorEncontrado?>(null) }
-    var cargado by remember { mutableStateOf(false) }
-    var cara by remember { mutableStateOf(CaraACara()) }
+    val vm: PerfilAmigoViewModel = viewModel(
+        key = "perfilAmigo-$uid",
+        factory = PerfilAmigoViewModel.fabrica(remember { fuenteDuelos(context) }, uid)
+    )
+    val estado by vm.estado.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uid) {
-        fuente.amigos().collect { lista ->
-            amigo = lista.firstOrNull { it.uid == uid }
-            cargado = true
-        }
-    }
-    LaunchedEffect(uid) {
-        fuente.duelos().collect { duelos ->
-            val yo = fuente.miUid() ?: return@collect
-            cara = CaraACara.entre(duelos, yo, uid)
-        }
-    }
-
-    val a = amigo
+    val a = estado.amigo
     when {
-        !cargado -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        !estado.cargado -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         a == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text("Este jugador ya no está en tu lista de amigos.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        else -> Contenido(a, cara, alRetar)
+        else -> Contenido(a, estado.cara, alRetar)
     }
 }
 
