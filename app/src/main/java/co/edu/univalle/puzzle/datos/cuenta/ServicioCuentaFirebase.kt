@@ -1,6 +1,7 @@
 package co.edu.univalle.puzzle.datos.cuenta
 
 import android.content.Context
+import co.edu.univalle.puzzle.datos.local.ModoInvitado
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.nube.Nube.Colecciones
@@ -151,6 +152,7 @@ open class ServicioCuentaFirebase(private val context: Context) : ServicioCuenta
     fun cerrarSesion() {
         if (hayNube) Nube.auth.signOut()
         SesionLocal.usarInvitado()
+        ModoInvitado.fijar(context, false)
     }
 
     /** Ejecuta [accion] y convierte cualquier falla de Firebase en un [ResultadoCuenta.Error]. */

@@ -1,25 +1,18 @@
 package co.edu.univalle.puzzle.ui.privacidad
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,41 +21,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import co.edu.univalle.puzzle.dominio.privacidad.AvisoPrivacidad
+import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
+import co.edu.univalle.puzzle.ui.acceso.PlantillaAcceso
 import co.edu.univalle.puzzle.ui.tema.AmarilloPista
+import co.edu.univalle.puzzle.ui.tema.Morado
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
+import co.edu.univalle.puzzle.ui.tema.TextoPrincipal
+import co.edu.univalle.puzzle.ui.tema.TextoSecundario
 
+private val Tarjeta = RoundedCornerShape(20.dp)
+
+/** 31 · Aviso de privacidad: mismo fondo morado que el acceso, con una tarjeta blanca por cada sección. */
 @Composable
 fun PantallaAvisoPrivacidad(alEntendido: () -> Unit, alVolver: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White)
-                    .clickable(role = Role.Button, onClick = alVolver)
-            ) { Text("←", style = MaterialTheme.typography.titleLarge) }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("Aviso de privacidad", style = MaterialTheme.typography.titleLarge)
-                Text(AvisoPrivacidad.LEY, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
+    PlantillaAcceso(titulo = "Aviso de privacidad", subtitulo = AvisoPrivacidad.LEY, compacta = true) {
         AvisoPrivacidad.secciones.forEachIndexed { i, seccion ->
             TarjetaSeccion(numero = i + 1, seccion = seccion)
         }
@@ -70,23 +46,19 @@ fun PantallaAvisoPrivacidad(alEntendido: () -> Unit, alVolver: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(AmarilloPista.copy(alpha = 0.12f))
-                .border(1.dp, AmarilloPista.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                .padding(16.dp)
+                .clip(Tarjeta)
+                .background(AmarilloPista)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Autorización", fontWeight = FontWeight.SemiBold)
-            Text(AvisoPrivacidad.AUTORIZACION, style = MaterialTheme.typography.bodyMedium)
+            Text("Autorización", fontWeight = FontWeight.Bold, color = TextoPrincipal)
+            Text(AvisoPrivacidad.AUTORIZACION, style = MaterialTheme.typography.bodyMedium, color = TextoPrincipal)
         }
 
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = alEntendido,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text("Entendido") }
+        Spacer(Modifier.height(4.dp))
+        BotonPrincipal("Entendido", habilitado = true, alPulsar = alEntendido)
         TextButton(onClick = alVolver, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Volver al registro")
+            Text("Volver al registro", color = Color.White, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -96,21 +68,20 @@ private fun TarjetaSeccion(numero: Int, seccion: AvisoPrivacidad.Seccion) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(Tarjeta)
             .background(Color.White)
-            .padding(16.dp),
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-            ) { Text("$numero", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                modifier = Modifier.size(28.dp).clip(CircleShape).background(Morado)
+            ) { Text("$numero", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.width(12.dp))
-            Text(seccion.titulo, fontWeight = FontWeight.SemiBold)
+            Text(seccion.titulo, fontWeight = FontWeight.Bold, color = TextoPrincipal, style = MaterialTheme.typography.titleMedium)
         }
-        Text(seccion.texto, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(seccion.texto, style = MaterialTheme.typography.bodyMedium, color = TextoSecundario, modifier = Modifier.padding(start = 40.dp))
     }
 }
 

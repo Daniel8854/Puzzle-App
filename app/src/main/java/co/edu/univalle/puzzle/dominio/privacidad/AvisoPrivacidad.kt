@@ -2,7 +2,7 @@ package co.edu.univalle.puzzle.dominio.privacidad
 
 // Si cambia el texto del aviso hay que subir VERSION para volver a pedir la aceptación.
 object AvisoPrivacidad {
-    const val VERSION = "2026-11"
+    const val VERSION = "2026-12"
     const val LEY = "Ley 1581 de 2012"
 
     data class Seccion(val titulo: String, val texto: String)
@@ -11,7 +11,8 @@ object AvisoPrivacidad {
         Seccion(
             "Qué datos usamos",
             "Correo, nombre, avatar, código de amigo, partidas, duelos y ranking. " +
-                "Tus fotos propias solo las ves tú."
+                "Las fotos con las que armas puzzles se quedan en tu teléfono. " +
+                "Si pones una foto de perfil, la ven los demás jugadores registrados."
         ),
         Seccion(
             "Para qué los usamos",

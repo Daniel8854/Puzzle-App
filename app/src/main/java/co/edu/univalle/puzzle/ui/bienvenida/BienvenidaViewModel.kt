@@ -6,7 +6,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import co.edu.univalle.puzzle.datos.cuenta.ServicioCuentaFirebase
+import co.edu.univalle.puzzle.datos.local.ModoInvitado
 import co.edu.univalle.puzzle.datos.local.RepositorioPrimerUso
+import co.edu.univalle.puzzle.datos.local.SesionLocal
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +24,8 @@ interface AlmacenBienvenida {
 }
 
 /** A dónde va la app después del splash. */
-enum class DestinoInicial { BIENVENIDA, ACCESO }
+/** INICIO: hay una cuenta con sesión abierta o se eligió seguir como invitado, así que no se pasa por el login. */
+enum class DestinoInicial { BIENVENIDA, ACCESO, INICIO }
 
 /**
  * 19 · Splash (T-21, RF-06): se ve un momento mientras arranca la app y decide si mostrar la
@@ -30,7 +34,11 @@ enum class DestinoInicial { BIENVENIDA, ACCESO }
  */
 class SplashViewModel(
     private val almacen: AlmacenBienvenida,
-    esperaMs: Long = ESPERA_MS
+    esperaMs: Long = ESPERA_MS,
+    /** true si Firebase ya tiene una sesión abierta (y deja la cuenta activa en el teléfono). */
+    private val haySesion: () -> Boolean = { false },
+    /** true si la persona eligió «Jugar como invitado» y no ha cerrado esa elección. */
+    private val eraInvitado: () -> Boolean = { false }
 ) : ViewModel() {
     private val _destino = MutableStateFlow<DestinoInicial?>(null)
     val destino: StateFlow<DestinoInicial?> = _destino.asStateFlow()
@@ -39,7 +47,15 @@ class SplashViewModel(
         viewModelScope.launch {
             val vista = runCatching { almacen.vista() }.getOrDefault(true)
             delay(esperaMs)
-            _destino.value = if (vista) DestinoInicial.ACCESO else DestinoInicial.BIENVENIDA
+            _destino.value = when {
+                runCatching { haySesion() }.getOrDefault(false) -> DestinoInicial.INICIO
+                runCatching { eraInvitado() }.getOrDefault(false) -> {
+                    SesionLocal.usarInvitado()
+                    DestinoInicial.INICIO
+                }
+                vista -> DestinoInicial.ACCESO
+                else -> DestinoInicial.BIENVENIDA
+            }
         }
     }
 
@@ -47,7 +63,14 @@ class SplashViewModel(
         const val ESPERA_MS = 800L
 
         fun fabrica(context: Context): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SplashViewModel(RepositorioPrimerUso(context.applicationContext)) }
+            initializer {
+                val app = context.applicationContext
+                SplashViewModel(
+                    RepositorioPrimerUso(app),
+                    haySesion = { ServicioCuentaFirebase(app).haySesion() },
+                    eraInvitado = { ModoInvitado.activo(app) }
+                )
+            }
         }
     }
 }

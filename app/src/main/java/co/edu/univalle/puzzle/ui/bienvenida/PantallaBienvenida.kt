@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.ui.bienvenida
 
+import co.edu.univalle.puzzle.ui.tema.EmojiSobrio
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -58,16 +59,13 @@ fun PantallaSplash(alTerminar: (DestinoInicial) -> Unit) {
 @Composable
 private fun ContenidoSplash() {
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary).systemBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(co.edu.univalle.puzzle.ui.tema.FondoCabecera).systemBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(Color.White),
-            contentAlignment = Alignment.Center
-        ) { MiniTablero(Modifier.size(64.dp)) }
+        co.edu.univalle.puzzle.ui.tema.MarcaPuzzle(112.dp)
         Spacer(Modifier.height(20.dp))
-        Text("Puzzle", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("Puzzly", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("Desliza, piensa y arma la imagen", color = Color.White.copy(alpha = 0.9f), textAlign = TextAlign.Center)
         Spacer(Modifier.height(40.dp))
         CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
@@ -177,7 +175,7 @@ private fun IlustracionDuelo() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Jugador("J", "Tú 1.808", MaterialTheme.colorScheme.primary)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🏆", fontSize = 28.sp)
+            EmojiSobrio("🏆", 28.sp)
             Text("VS", fontWeight = FontWeight.Bold, color = Naranja)
         }
         Jugador("L", "Laura 1.779", Verde)

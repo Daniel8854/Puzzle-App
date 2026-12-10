@@ -1,17 +1,10 @@
 package co.edu.univalle.puzzle.ui.acceso
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,12 +13,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import co.edu.univalle.puzzle.ui.tema.Iconos
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
+import co.edu.univalle.puzzle.ui.tema.sacudir
 
 @Composable
 fun PantallaLogin(
@@ -60,47 +56,42 @@ fun ContenidoLogin(
     alIrARecuperar: () -> Unit,
     alJugarComoInvitado: () -> Unit,
     alContinuarConGoogle: (() -> Unit)?
-) = Box(Modifier.fillMaxSize()) {
-    DecoracionLogin()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoPuzzle()
-            Spacer(Modifier.height(10.dp))
-            Text("Puzzle", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Arma, compite y supera tus récords", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Iniciar sesión", style = MaterialTheme.typography.titleLarge)
-
-        CampoAcceso("Correo electrónico", estado.correo, alCambiarCorreo, "tu@correo.com", teclado = KeyboardType.Email)
-        CampoAcceso("Contraseña", estado.contrasena, alCambiarContrasena, "••••••••", esContrasena = true)
-
-        TextButton(onClick = alIrARecuperar, modifier = Modifier.align(Alignment.End)) {
+) {
+    PlantillaAcceso("Puzzly", "Arma, compite y supera tus récords", conLogo = true) {
+        Text("Inicia sesión", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+        CampoAcceso(
+            "Correo electrónico", estado.correo, alCambiarCorreo, "tu@correo.com",
+            teclado = KeyboardType.Email, icono = Iconos.Correo
+        )
+        CampoAcceso(
+            "Contraseña", estado.contrasena, alCambiarContrasena, "••••••••",
+            esContrasena = true, icono = Iconos.Candado
+        )
+        TextButton(
+            onClick = alIrARecuperar, modifier = Modifier.align(Alignment.End),
+            colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
+        ) {
             Text("¿Olvidaste tu contraseña?", fontWeight = FontWeight.SemiBold)
         }
-
-        estado.error?.let { AvisoError(it) }
-
-        BotonPrincipal("Entrar", habilitado = estado.puedeEntrar, cargando = estado.cargando, alPulsar = alEntrar)
+        // El error y el botón se sacuden juntos cuando el acceso falla.
+        Column(Modifier.sacudir(estado.error), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            estado.error?.let { AvisoError(it) }
+            BotonPrincipal("Entrar", habilitado = estado.puedeEntrar, cargando = estado.cargando, alPulsar = alEntrar)
+        }
         if (alContinuarConGoogle != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.55f))
+                Text("o", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                HorizontalDivider(Modifier.weight(1f), color = Color.White.copy(alpha = 0.55f))
+            }
             BotonSecundario("Continuar con Google", alContinuarConGoogle)
         }
         TextButton(
-            onClick = alJugarComoInvitado,
-            modifier = Modifier.fillMaxWidth().height(48.dp)
+            onClick = alJugarComoInvitado, modifier = Modifier.align(Alignment.CenterHorizontally),
+            colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
         ) {
-            Text("Jugar como invitado", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+            Text("Jugar como invitado", fontWeight = FontWeight.Bold)
         }
-
-        Spacer(Modifier.height(24.dp))
         EnlaceInferior("¿No tienes cuenta?", "Regístrate", alIrARegistro)
     }
 }
