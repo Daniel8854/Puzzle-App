@@ -6,7 +6,7 @@ enum class PestanaRanking(val titulo: String, val porTrofeos: Boolean, val unida
     DUELOS("Duelos VS", true, "trofeos")
 }
 
-data class FilaVista(val puesto: Int, val uid: String, val nombre: String, val avatar: Int, val total: Int)
+data class FilaVista(val puesto: Int, val uid: String, val nombre: String, val avatar: Int, val total: Int, val foto: String? = null)
 
 object TablaRanking {
     fun deAmigos(totales: Collection<FilaRanking>): List<Posicion> = Clasificacion.ordenar(totales.filter { it.total > 0 })

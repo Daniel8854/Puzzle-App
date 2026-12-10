@@ -70,7 +70,7 @@ class RankingViewModel(
                 val perfiles = runCatching { fuente.perfiles(pos.map { it.fila.uid }) }.getOrDefault(emptyMap())
                 val filas = pos.map { p ->
                     val j = perfiles[p.fila.uid]
-                    FilaVista(p.puesto, p.fila.uid, j?.nombre?.ifBlank { null } ?: "Jugador", j?.avatar ?: 0, p.fila.total)
+                    FilaVista(p.puesto, p.fila.uid, j?.nombre?.ifBlank { null } ?: "Jugador", j?.avatar ?: 0, p.fila.total, j?.foto)
                 }
                 val (propia, texto) = runCatching { propia(e.pestana, e.temporada, filas) }
                     .getOrDefault(null to Top10.sinTotal(e.pestana))
@@ -89,7 +89,7 @@ class RankingViewModel(
             ?: return null to Top10.sinTotal(p)
         val puesto = fuente.puesto(temporada, p.porTrofeos, mia)
         val perfil = fuente.perfiles(listOf(yo))[yo]
-        val fila = FilaVista(puesto, yo, perfil?.nombre?.ifBlank { null } ?: "Tú", perfil?.avatar ?: 0, mia.total)
+        val fila = FilaVista(puesto, yo, perfil?.nombre?.ifBlank { null } ?: "Tú", perfil?.avatar ?: 0, mia.total, perfil?.foto)
         return fila to Top10.texto(puesto, mia.total, decimo, p.unidad)
     }
 
