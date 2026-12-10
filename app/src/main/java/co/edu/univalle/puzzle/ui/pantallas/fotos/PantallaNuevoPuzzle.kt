@@ -70,11 +70,7 @@ fun PantallaNuevoPuzzle(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
-                    .clickable(role = Role.Button, onClickLabel = "Volver", onClick = alVolver),
-                contentAlignment = Alignment.Center
-            ) { Text("←", fontWeight = FontWeight.Bold) }
+            co.edu.univalle.puzzle.ui.tema.BotonAtras(alVolver)
             Column {
                 Text("Nuevo puzzle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Desde tu foto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
