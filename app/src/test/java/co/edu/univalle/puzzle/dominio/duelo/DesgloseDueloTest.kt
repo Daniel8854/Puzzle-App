@@ -1,5 +1,6 @@
 package co.edu.univalle.puzzle.dominio.duelo
 
+import co.edu.univalle.puzzle.motor.Puntaje
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,19 +15,52 @@ class DesgloseDueloTest {
     fun `cada fila muestra el descuento con los coeficientes de la dificultad`() {
         val f = DesgloseDuelo.filas(4, mio, rival)
         assertEquals(listOf("Base", "Tiempo", "Movimientos", "Pistas", "Total"), f.map { it.criterio })
-        assertEquals(FilaDesglose("Base", null, "2000", "2000"), f[0])
-        assertEquals(FilaDesglose("Tiempo", "0,5 pts/seg", "01:12 −36", "01:30 −45"), f[1])
-        assertEquals(FilaDesglose("Movimientos", "1,5 pts/mov", "48 −72", "41 −61"), f[2])
-        assertEquals(FilaDesglose("Pistas", "100 pts/pista", "0", "0"), f[3])
-        assertEquals(FilaDesglose("Total", null, "1.892", "1.893"), f[4])
+        assertEquals(FilaDesglose("Base", null, CeldaDesglose("2.000"), CeldaDesglose("2.000")), f[0])
+        assertEquals(FilaDesglose("Tiempo", "−0,5 por segundo", CeldaDesglose("−36", "1:12"), CeldaDesglose("−45", "1:30")), f[1])
+        assertEquals(FilaDesglose("Movimientos", "−1,5 cada uno", CeldaDesglose("−72", "48 mov."), CeldaDesglose("−62", "41 mov.")), f[2])
+        assertEquals(FilaDesglose("Pistas", "−100 cada una", CeldaDesglose("0", "Ninguna"), CeldaDesglose("0", "Ninguna")), f[3])
+        assertEquals(FilaDesglose("Total", null, CeldaDesglose("1.892"), CeldaDesglose("1.893")), f[4])
     }
 
     @Test
-    fun `las pistas descuentan y quien no completo aparece con raya`() {
-        val f = DesgloseDuelo.filas(4, mio.copy(pistas = 2), null)
-        assertEquals("2 −200", f[3].mio)
-        assertEquals(List(5) { "—" }, f.map { it.delRival })
-        assertEquals("—", DesgloseDuelo.total(rival.copy(completada = false)))
+    fun `las cifras de cada columna suman el total`() {
+        fun numero(c: CeldaDesglose) = c.puntos.replace(".", "").replace('−', '-').toInt()
+        for (dificultad in 3..5) for (mov in listOf(41, 77, 163)) for (ms in listOf(61_500L, 90_000L, 247_300L)) {
+            val r = ResultadoSubido(true, mov, ms, 1, Puntaje.calcular(dificultad, true, ms, mov, 1), "")
+            val columna = DesgloseDuelo.filas(dificultad, r, null).map { numero(it.mio) }
+            assertEquals(columna.last(), columna.dropLast(1).sum())
+        }
+    }
+
+    @Test
+    fun `quien no termino ve lo que jugo con 0 puntos y quien no subio resultado aparece con raya`() {
+        val f = DesgloseDuelo.filas(4, mio.copy(pistas = 2, puntos = 1692), rival.copy(completada = false, puntos = 0, pistas = 1))
+        assertEquals(CeldaDesglose("−200", "2 pistas"), f[3].mio)
+        assertEquals(
+            listOf(
+                CeldaDesglose("—"), CeldaDesglose("—", "1:30"), CeldaDesglose("—", "41 mov."), CeldaDesglose("—", "1 pista"),
+                CeldaDesglose("0", "Sin terminar")
+            ),
+            f.map { it.delRival }
+        )
+        assertEquals(List(5) { CeldaDesglose("—") }, DesgloseDuelo.filas(4, mio, null).map { it.delRival })
+        assertEquals("0", DesgloseDuelo.total(rival.copy(completada = false)))
+        assertEquals("—", DesgloseDuelo.total(null))
+    }
+
+    @Test
+    fun `explica por que quedo asi`() {
+        val t = { d: Duelo, a: ResultadoSubido?, b: ResultadoSubido? -> TituloResultado.explicacion(d, "ana", a, b, "Laura") }
+        val perdi = duelo.copy(ganador = "luis")
+        val empate = duelo.copy(ganador = ReglasDuelo.EMPATE, motivo = MotivoDuelo.EMPATE)
+        val sinTerminar = mio.copy(completada = false, puntos = 0)
+        assertEquals("Te ganó por 1 punto", t(perdi, mio, rival))
+        assertEquals("Ganaste por 192 puntos", t(duelo, mio, rival.copy(puntos = 1700)))
+        assertEquals("Mismos puntos, pero tardaste menos", t(duelo, mio, rival.copy(puntos = 1892)))
+        assertEquals("Terminaste el puzzle y Laura no", t(duelo, mio, null))
+        assertEquals("Laura terminó el puzzle y tú no", t(perdi, sinTerminar, rival))
+        assertEquals("Ninguno terminó el puzzle", t(empate, sinTerminar, sinTerminar))
+        assertEquals(null, t(duelo.copy(motivo = MotivoDuelo.ABANDONO), mio, null))
     }
 
     @Test

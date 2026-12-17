@@ -1,43 +1,70 @@
 package co.edu.univalle.puzzle.dominio.duelo
 
 import co.edu.univalle.puzzle.motor.Puntaje
-import kotlin.math.floor
+import kotlin.math.abs
+
+/** Lo que aporta un jugador en una fila: los [puntos] y, debajo, de dónde salen ([detalle]: «1:12», «48 mov.»). */
+data class CeldaDesglose(val puntos: String, val detalle: String? = null)
 
 /** Una fila de la tabla «Así se calcularon los puntos» (pantalla 09). */
-data class FilaDesglose(val criterio: String, val regla: String?, val mio: String, val delRival: String)
+data class FilaDesglose(val criterio: String, val regla: String?, val mio: CeldaDesglose, val delRival: CeldaDesglose)
 
 /**
  * Desglose de puntos del resultado del duelo (T-42, SRS 3.2.3): base, tiempo, movimientos, pistas y
- * total de cada jugador, con los coeficientes de la dificultad. Quien no completó o no subió
- * resultado (abandono, desconexión, tiempo agotado) aparece con «—».
+ * total de cada jugador, con los coeficientes de la dificultad. Las cifras de cada columna siempre suman
+ * el total. Quien no completó ve lo que alcanzó a jugar, con 0 puntos; quien no subió resultado
+ * (abandono, desconexión) aparece con «—».
  */
 object DesgloseDuelo {
     const val SIN_DATO = "—"
 
     fun filas(dificultad: Int, mio: ResultadoSubido?, delRival: ResultadoSubido?): List<FilaDesglose> {
         val c = Puntaje.coeficientes(dificultad)
-        fun cuenta(r: ResultadoSubido?, valor: (ResultadoSubido) -> String) = if (r?.completada == true) valor(r) else SIN_DATO
-        fun menos(x: Double) = "−${floor(x).toInt()}"
-        fun tiempo(r: ResultadoSubido) = "${reloj(r.tiempoMs)} ${menos(c.porSegundo * r.tiempoMs / 1000.0)}"
-        fun movimientos(r: ResultadoSubido) = "${r.movimientos} ${menos(c.porMovimiento * r.movimientos)}"
-        fun pistas(r: ResultadoSubido) = if (r.pistas == 0) "0" else "${r.pistas} −${c.porPista * r.pistas}"
+        val m = columna(dificultad, mio)
+        val r = columna(dificultad, delRival)
+        val reglas = listOf(
+            "Base" to null,
+            "Tiempo" to "−${decimal(c.porSegundo)} por segundo",
+            "Movimientos" to "−${decimal(c.porMovimiento)} cada uno",
+            "Pistas" to "−${c.porPista} cada una",
+            "Total" to null
+        )
+        return reglas.mapIndexed { i, (criterio, regla) -> FilaDesglose(criterio, regla, m[i], r[i]) }
+    }
+
+    /** Base, tiempo, movimientos, pistas y total de un jugador. */
+    private fun columna(dificultad: Int, r: ResultadoSubido?): List<CeldaDesglose> {
+        if (r == null) return List(5) { CeldaDesglose(SIN_DATO) }
+        val tiempo = reloj(r.tiempoMs)
+        val movimientos = "${miles(r.movimientos)} mov."
+        val pistas = when (r.pistas) { 0 -> "Ninguna"; 1 -> "1 pista"; else -> "${r.pistas} pistas" }
+        if (!r.completada) {
+            return listOf(
+                CeldaDesglose(SIN_DATO), CeldaDesglose(SIN_DATO, tiempo), CeldaDesglose(SIN_DATO, movimientos),
+                CeldaDesglose(SIN_DATO, pistas), CeldaDesglose("0", "Sin terminar")
+            )
+        }
+        val d = Puntaje.desglose(dificultad, true, r.tiempoMs, r.movimientos, r.pistas)
         return listOf(
-            FilaDesglose("Base", null, cuenta(mio) { "${c.base}" }, cuenta(delRival) { "${c.base}" }),
-            FilaDesglose("Tiempo", "${decimal(c.porSegundo)} pts/seg", cuenta(mio, ::tiempo), cuenta(delRival, ::tiempo)),
-            FilaDesglose("Movimientos", "${decimal(c.porMovimiento)} pts/mov", cuenta(mio, ::movimientos), cuenta(delRival, ::movimientos)),
-            FilaDesglose("Pistas", "${c.porPista} pts/pista", cuenta(mio, ::pistas), cuenta(delRival, ::pistas)),
-            FilaDesglose("Total", null, total(mio), total(delRival))
+            CeldaDesglose(miles(d.base)), CeldaDesglose(menos(d.tiempo), tiempo), CeldaDesglose(menos(d.movimientos), movimientos),
+            CeldaDesglose(menos(d.pistas), pistas), CeldaDesglose(miles(r.puntos))
         )
     }
 
-    /** Total con separador de miles, como «1.808»; «—» si no completó. */
-    fun total(r: ResultadoSubido?): String = if (r?.completada == true) miles(r.puntos) else SIN_DATO
+    private fun menos(n: Int): String = if (n == 0) "0" else "−${miles(n)}"
+
+    /** Total con separador de miles, como «1.808»; 0 si no completó y «—» si no subió resultado. */
+    fun total(r: ResultadoSubido?): String = when {
+        r == null -> SIN_DATO
+        r.completada -> miles(r.puntos)
+        else -> "0"
+    }
 
     fun miles(n: Int): String = String.format(java.util.Locale.US, "%,d", n).replace(',', '.')
 
     private fun reloj(ms: Long): String {
         val s = ms / 1000
-        return "%02d:%02d".format(s / 60, s % 60)
+        return "%d:%02d".format(s / 60, s % 60)
     }
 
     private fun decimal(n: Double): String = if (n % 1.0 == 0.0) n.toInt().toString() else n.toString().replace('.', ',')
@@ -58,6 +85,29 @@ object TituloResultado {
             porAbandono && duelo.motivo == MotivoDuelo.ABANDONO -> "Abandonaste el duelo"
             porAbandono -> "Perdiste por desconexión"
             else -> "Ganó $nombreRival"
+        }
+    }
+
+    /** Por qué quedó así, en una frase: «Ganaste por 84 puntos». null si hubo abandono o faltan datos. */
+    fun explicacion(duelo: Duelo, yo: String?, mio: ResultadoSubido?, delRival: ResultadoSubido?, nombreRival: String): String? {
+        if (duelo.estado != EstadoDuelo.FINALIZADO || duelo.ganador == null) return null
+        if (duelo.motivo == MotivoDuelo.ABANDONO || duelo.motivo == MotivoDuelo.SIN_SENAL) return null
+        val termine = mio?.completada == true
+        val termino = delRival?.completada == true
+        val gane = duelo.ganador == yo
+        if (duelo.ganador == ReglasDuelo.EMPATE) {
+            return if (termine && termino) "Los mismos puntos y el mismo tiempo" else "Ninguno terminó el puzzle"
+        }
+        if (mio != null && delRival != null && termine && termino) {
+            val diferencia = abs(mio.puntos - delRival.puntos)
+            if (diferencia == 0) return if (gane) "Mismos puntos, pero tardaste menos" else "Mismos puntos, pero $nombreRival tardó menos"
+            val puntos = if (diferencia == 1) "1 punto" else "${DesgloseDuelo.miles(diferencia)} puntos"
+            return if (gane) "Ganaste por $puntos" else "Te ganó por $puntos"
+        }
+        return when {
+            gane && termine -> "Terminaste el puzzle y $nombreRival no"
+            !gane && termino -> "$nombreRival terminó el puzzle y tú no"
+            else -> null
         }
     }
 
