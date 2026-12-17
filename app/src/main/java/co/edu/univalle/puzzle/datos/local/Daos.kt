@@ -53,6 +53,10 @@ interface ResultadoDao {
     @Query("SELECT dificultad, MAX(puntos) AS puntos FROM resultados WHERE cuentaId = :cuentaId AND completada = 1 AND fotoPropia = 0 GROUP BY dificultad")
     fun recordsFlujo(cuentaId: String): Flow<List<RecordDificultad>>
 
+    /** Mejor puntaje en el puzzle de una [semilla]: el del reto semanal. null si no lo ha completado. */
+    @Query("SELECT MAX(puntos) FROM resultados WHERE cuentaId = :cuentaId AND semilla = :semilla AND dificultad = :dificultad AND completada = 1")
+    fun mejorDeSemilla(cuentaId: String, semilla: Long, dificultad: Int): Flow<Int?>
+
     @Query("DELETE FROM resultados WHERE cuentaId = :cuentaId")
     suspend fun borrarDeCuenta(cuentaId: String)
 }

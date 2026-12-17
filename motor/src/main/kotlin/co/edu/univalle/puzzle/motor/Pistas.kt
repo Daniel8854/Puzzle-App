@@ -1,10 +1,12 @@
 package co.edu.univalle.puzzle.motor
 
 object Pistas {
-    /** Pistas que se pueden pedir en una partida según el tamaño: 3 en 3×3, 5 en 4×4 y 8 en 5×5 (RF-15). */
+    /** Pistas que se pueden pedir en una partida según el tamaño: 3 en 3×3, 5 en 4×4 y 8 en 5×5 (RF-15); 10 en 6×6 y 12 en 7×7 (reto semanal). */
     fun maximo(tamano: Int): Int = when (tamano) {
         3 -> 3
         4 -> 5
+        6 -> 10
+        7 -> 12
         else -> 8
     }
 

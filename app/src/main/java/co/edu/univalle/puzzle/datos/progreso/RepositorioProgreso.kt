@@ -7,6 +7,7 @@ import co.edu.univalle.puzzle.datos.local.PartidaGuardada
 import co.edu.univalle.puzzle.datos.local.ResultadoLocal
 import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.dominio.progreso.Racha
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.Puntaje
 import co.edu.univalle.puzzle.motor.RegistroMovimientos
@@ -84,6 +85,10 @@ class RepositorioProgreso(context: Context) {
     /** Mejor puntaje por tamaño de tablero (3, 4 o 5), para «Tu progreso» en Inicio. */
     fun recordsFlujo(): Flow<Map<Int, Int>> =
         bd.resultados().recordsFlujo(SesionLocal.cuentaId.value).map { lista -> lista.associate { it.dificultad to it.puntos } }
+
+    /** Mejor puntaje de la cuenta en el reto semanal; null si aún no lo completa. */
+    fun mejorDelReto(reto: RetoSemanal): Flow<Int?> =
+        bd.resultados().mejorDeSemilla(SesionLocal.cuentaId.value, reto.semilla, reto.tamano)
 
     /** Últimas imágenes jugadas por la cuenta, de la más reciente a la más antigua. */
     suspend fun imagenesRecientes(limite: Int): List<String> =

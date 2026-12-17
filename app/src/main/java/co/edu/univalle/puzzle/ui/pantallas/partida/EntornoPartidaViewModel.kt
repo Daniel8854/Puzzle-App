@@ -15,6 +15,7 @@ import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
 import co.edu.univalle.puzzle.datos.progreso.ResumenPartida
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
+import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.motor.Mezclado
 import co.edu.univalle.puzzle.motor.Partida
 import co.edu.univalle.puzzle.motor.Puntaje
@@ -94,6 +95,8 @@ class EntornoPartidaViewModel(
     private val tutorialVisto: suspend () -> Boolean = { true },
     private val marcarTutorialVisto: suspend () -> Unit = {},
     private val preferencias: Flow<Preferencias> = flowOf(Preferencias()),
+    /** Reto semanal: todos juegan esta mezcla, también al reiniciar. null = mezcla al azar. */
+    private val semillaReto: Long? = null,
     /** Imagen para «Siguiente puzzle»; null si no hay ninguna. */
     private val elegirSiguiente: suspend () -> String? = { null }
 ) : ViewModel() {
@@ -129,7 +132,7 @@ class EntornoPartidaViewModel(
     }
 
     private fun nuevoInicio(ronda: Int): InicioPartida {
-        val semilla = nuevaSemilla()
+        val semilla = semillaReto ?: nuevaSemilla()
         return InicioPartida(semilla, TableroInicial.generar(dificultad, semilla), ronda = ronda)
     }
 
@@ -139,7 +142,7 @@ class EntornoPartidaViewModel(
         if (noVolverAMostrar) viewModelScope.launch { runCatching { marcarTutorialVisto() } }
     }
 
-    /** Reiniciar (RF-17): otra mezcla, con movimientos y tiempo en 0. */
+    /** Reiniciar (RF-17): otra mezcla (en el reto semanal, la misma), con movimientos y tiempo en 0. */
     fun reiniciar() = _estado.update { it.copy(inicio = nuevoInicio((it.inicio?.ronda ?: 0) + 1), final = null) }
 
     /** Guarda la partida para retomarla (RNF-11). Una partida terminada no se guarda. */
@@ -161,7 +164,7 @@ class EntornoPartidaViewModel(
         }
     }
 
-    /** «Siguiente puzzle»: mismo modo y dificultad, con otra imagen automática (de la API si hay conexión). */
+    /** «Siguiente puzzle»: mismo modo y dificultad (después del reto semanal, 5×5), con otra imagen automática (de la API si hay conexión). */
     fun siguiente() {
         if (_estado.value.preparandoSiguiente) return
         _estado.update { it.copy(preparandoSiguiente = true) }
@@ -169,7 +172,7 @@ class EntornoPartidaViewModel(
             val imagen = runCatching { elegirSiguiente() }.getOrNull()
             _estado.update {
                 if (imagen == null) it.copy(preparandoSiguiente = false)
-                else it.copy(preparandoSiguiente = false, siguiente = Jugada(modo, dificultad, imagen))
+                else it.copy(preparandoSiguiente = false, siguiente = Jugada(modo, minOf(dificultad, Dificultad.DIFICIL.tamano), imagen))
             }
         }
     }
@@ -177,7 +180,9 @@ class EntornoPartidaViewModel(
     fun navegacionHecha() = _estado.update { it.copy(siguiente = null) }
 
     companion object {
-        fun fabrica(imagenId: String, modo: String, dificultad: Int, context: Context, continuar: Boolean = false): ViewModelProvider.Factory =
+        fun fabrica(
+            imagenId: String, modo: String, dificultad: Int, context: Context, continuar: Boolean = false, semillaReto: Long? = null
+        ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     val fuente = fuenteInicio(context)
@@ -194,7 +199,8 @@ class EntornoPartidaViewModel(
                         guardadas = guardadas,
                         tutorialVisto = { preferencias.de(SesionLocal.cuentaId.value).first().tutorialVisto },
                         marcarTutorialVisto = { preferencias.cambiar(SesionLocal.cuentaId.value, Opcion.TUTORIAL_VISTO, true) },
-                        preferencias = preferencias.de(SesionLocal.cuentaId.value)
+                        preferencias = preferencias.de(SesionLocal.cuentaId.value),
+                        semillaReto = semillaReto
                     ) {
                         val vistas = listOf(imagenId) + fuente.imagenesRecientes()
                         // De la API; sin conexión o sin clave, una de las incluidas.

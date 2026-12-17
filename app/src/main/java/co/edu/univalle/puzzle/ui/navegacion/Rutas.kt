@@ -20,7 +20,7 @@ object Rutas {
     /** Elegir imagen (incluida o en línea) para un modo y dificultad ya decididos. */
     const val ELEGIR_IMAGEN = "elegir_imagen/{modo}/{dificultad}"
     const val COMO_SE_JUEGA = "como_se_juega"
-    const val PARTIDA = "partida/{modo}/{dificultad}/{imagenId}?continuar={continuar}"
+    const val PARTIDA = "partida/{modo}/{dificultad}/{imagenId}?continuar={continuar}&reto={reto}"
 
     // Fotos
     const val MIS_FOTOS = "mis_fotos"
@@ -52,8 +52,9 @@ object Rutas {
     const val CONFIGURACION = "configuracion"
     const val ELIMINAR_CUENTA = "eliminar_cuenta"
 
-    fun partida(modo: String, dificultad: Int, imagenId: String, continuar: Boolean = false) =
-        "partida/$modo/$dificultad/${Uri.encode(imagenId)}?continuar=$continuar"
+    /** [semillaReto]: la del reto semanal; sin ella (0 en la ruta) la mezcla es al azar. */
+    fun partida(modo: String, dificultad: Int, imagenId: String, continuar: Boolean = false, semillaReto: Long? = null) =
+        "partida/$modo/$dificultad/${Uri.encode(imagenId)}?continuar=$continuar&reto=${semillaReto ?: 0L}"
 
     fun misAmigosParaRetar() = "mis_amigos?retar=true"
 

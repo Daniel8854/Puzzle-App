@@ -19,6 +19,9 @@ object Puntaje {
         3 -> Coeficientes(base = 1000, porSegundo = 0.5, porMovimiento = 2.0, porPista = 50)
         4 -> Coeficientes(base = 2000, porSegundo = 0.5, porMovimiento = 1.5, porPista = 100)
         5 -> Coeficientes(base = 3000, porSegundo = 0.5, porMovimiento = 1.0, porPista = 150)
+        // Solo en el reto semanal; las reglas de Firestore no los conocen, así que no suman al ranking.
+        6 -> Coeficientes(base = 4000, porSegundo = 0.5, porMovimiento = 1.0, porPista = 200)
+        7 -> Coeficientes(base = 5000, porSegundo = 0.5, porMovimiento = 1.0, porPista = 250)
         else -> throw IllegalArgumentException("No hay puntaje para $tamano×$tamano")
     }
 

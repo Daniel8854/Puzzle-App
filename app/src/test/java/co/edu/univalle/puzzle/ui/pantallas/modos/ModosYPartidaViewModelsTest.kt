@@ -152,4 +152,17 @@ class ModosYPartidaViewModelsTest {
         assertEquals("1.808", co.edu.univalle.puzzle.ui.juego.formatoPuntos(1808))
         assertEquals("695", co.edu.univalle.puzzle.ui.juego.formatoPuntos(695))
     }
+
+    @Test
+    fun `el reto semanal usa siempre la misma mezcla, tambien al reiniciar`() = runTest(despachador) {
+        val vm = EntornoPartidaViewModel(
+            "gato", "clasico", 4, CatalogoFalso(catalogo), { _, _, _, _, r -> ResumenPartida(r, 0, false) }, semillaReto = 77L
+        )
+        val primero = vm.estado.value.inicio!!
+        vm.reiniciar()
+        val segundo = vm.estado.value.inicio!!
+        assertEquals(77L, segundo.semilla)
+        assertEquals(primero.mezclado.tablero, segundo.mezclado.tablero)
+        assertEquals(primero.ronda + 1, segundo.ronda)
+    }
 }

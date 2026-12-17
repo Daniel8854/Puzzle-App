@@ -177,7 +177,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
             Box(Modifier.fillMaxSize()) {
                 PantallaInicio(
                     alNavegar = { ruta -> nav.navigate(ruta) },
-                    alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId, j.continuar)) }
+                    alJugar = { j -> nav.navigate(Rutas.partida(j.modo, j.dificultad, j.imagenId, j.continuar, j.semillaReto)) }
                 )
                 // 15b (T-37): aviso del desafío recibido con la app abierta, sobre la barra inferior.
                 if (!esInvitado && sesion.nubeDisponible) {
@@ -216,7 +216,8 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 navArgument("modo") { type = NavType.StringType },
                 navArgument("dificultad") { type = NavType.IntType },
                 navArgument("imagenId") { type = NavType.StringType },
-                navArgument("continuar") { type = NavType.BoolType; defaultValue = false }
+                navArgument("continuar") { type = NavType.BoolType; defaultValue = false },
+                navArgument("reto") { type = NavType.LongType; defaultValue = 0L }
             )
         ) { entrada ->
             val args = entrada.arguments
@@ -226,6 +227,7 @@ fun NavegacionPuzzle(rutaPendiente: String? = null, alAbrirRuta: () -> Unit = {}
                 imagenId = Uri.decode(args?.getString("imagenId").orEmpty()),
                 alVolver = volver,
                 continuar = args?.getBoolean("continuar") ?: false,
+                semillaReto = args?.getLong("reto")?.takeIf { it != 0L },
                 // «Siguiente puzzle» reemplaza esta partida por la nueva (T-32).
                 alSiguiente = { modo, dificultad, imagenId ->
                     nav.navigate(Rutas.partida(modo, dificultad, imagenId)) { popUpTo(Rutas.PARTIDA) { inclusive = true } }

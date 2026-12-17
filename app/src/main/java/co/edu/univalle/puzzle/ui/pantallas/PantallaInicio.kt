@@ -41,6 +41,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +71,7 @@ import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 
 /**
  * Pantalla 03 · Inicio (T-30). Clásico y Contrarreloj empiezan de una vez con la dificultad elegida
- * y una imagen automática (el ícono de foto de cada tarjeta deja elegir la imagen a mano). «Retar a un amigo» abre Mis amigos para elegir a quién retar.
+ * y una imagen automática (el ícono de foto de cada tarjeta deja elegir la imagen a mano). «Reto semanal» abre el puzzle de la semana y «Retar a un amigo» abre Mis amigos para elegir a quién retar.
  * Todo lo que se ve se puede tocar: el saludo abre el Perfil, la racha y el progreso también,
  * y «Ranking» lleva a la tabla. Mis fotos y Configuración ya están en la barra inferior y en el Perfil.
  */
@@ -81,14 +84,14 @@ fun PantallaInicio(
     val estado by vm.estado.collectAsStateWithLifecycle()
     // T-66 (RNF-04): marca el fin del arranque (splash → Inicio). Se lee en Logcat como «Fully drawn».
     ReportDrawn()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.actualizarAvatar() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.actualizarAvatar(); vm.actualizarReto() }
     LaunchedEffect(estado.jugada) {
         estado.jugada?.let {
             vm.navegacionHecha()
             alJugar(it)
         }
     }
-    ContenidoInicio(estado, alNavegar, vm::jugar, vm::elegirDificultad, vm::continuar)
+    ContenidoInicio(estado, alNavegar, vm::jugar, vm::elegirDificultad, vm::continuar, vm::jugarReto)
 }
 
 @Composable
@@ -97,8 +100,11 @@ private fun ContenidoInicio(
     alNavegar: (String) -> Unit,
     alJugar: (ModoJuego) -> Unit,
     alElegirDificultad: (Dificultad) -> Unit,
-    alContinuar: () -> Unit = {}
+    alContinuar: () -> Unit = {},
+    alJugarReto: () -> Unit = {}
 ) {
+    var verReto by remember { mutableStateOf(false) }
+    if (verReto) DialogoReto(estado, alJugar = { verReto = false; alJugarReto() }, alCerrar = { verReto = false })
     Scaffold(
         bottomBar = { BarraInferior(Rutas.INICIO, alNavegar) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -116,7 +122,7 @@ private fun ContenidoInicio(
                 ChipRacha(estado.racha) { alNavegar(Rutas.PERFIL) }
                 Spacer(Modifier.height(14.dp))
                 val enCurso = estado.enCurso
-                if (enCurso != null) TarjetaContinuar(enCurso, alContinuar) { alNavegar(Rutas.elegirImagen(enCurso.modo, enCurso.tamano)) }
+                if (enCurso != null) TarjetaContinuar(enCurso, estado.retoEnCurso, alContinuar) { alNavegar(Rutas.elegirImagen(enCurso.modo, enCurso.tamano)) }
                 else Text(
                     "¿Listo para armar algo hoy?",
                     color = Color.White,
@@ -149,6 +155,15 @@ private fun ContenidoInicio(
                         alElegirImagen = { alNavegar(Rutas.elegirImagen(ModoJuego.CONTRARRELOJ.clave, estado.dificultad.tamano)) }
                     ) { alJugar(ModoJuego.CONTRARRELOJ) }
                 }
+                ModoAncho(
+                    Iconos.Estrella, "Reto semanal",
+                    when {
+                        estado.preparando -> "Preparando…"
+                        estado.mejorReto != null -> "Tu mejor: ${formatoPuntos(estado.mejorReto)}"
+                        else -> estado.cierreReto
+                    },
+                    Brush.linearGradient(listOf(MoradoOscuro, MoradoVivo))
+                ) { verReto = true }
                 Titulo("Duelos VS")
                 // «Retar a un amigo» lleva a Mis amigos para elegir a quién; de ahí se abre su perfil o se reta directo.
                 ModoAncho(
@@ -178,8 +193,8 @@ private fun ContenidoInicio(
 
 /** «Continuar partida» (T-26): la partida que quedó guardada al salir, o empezar un juego nuevo. */
 @Composable
-private fun TarjetaContinuar(p: PartidaEnCurso, alContinuar: () -> Unit, alJuegoNuevo: () -> Unit) {
-    val modo = ModoJuego.desde(p.modo)
+private fun TarjetaContinuar(p: PartidaEnCurso, esReto: Boolean, alContinuar: () -> Unit, alJuegoNuevo: () -> Unit) {
+    val modo = if (esReto) "Reto semanal" else ModoJuego.desde(p.modo).nombre
     Column(
         Modifier
             .fillMaxWidth()
@@ -193,7 +208,7 @@ private fun TarjetaContinuar(p: PartidaEnCurso, alContinuar: () -> Unit, alJuego
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Partida en curso", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${modo.nombre} · ${p.tamano}×${p.tamano} · ${formatoReloj(p.tiempoMs / 1000)} · ${p.movimientos} mov.",
+                    "$modo · ${p.tamano}×${p.tamano} · ${formatoReloj(p.tiempoMs / 1000)} · ${p.movimientos} mov.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -392,7 +407,7 @@ private fun RowScope.AccesoDuelo(emoji: String, titulo: String, detalle: String,
     }
 }
 
-/** Tarjeta de modo a todo lo ancho (Duelo VS). */
+/** Tarjeta de modo a todo lo ancho (Reto semanal, Duelo VS). */
 @Composable
 private fun ModoAncho(icono: ImageVector, titulo: String, descripcion: String, fondo: Brush, alTocar: () -> Unit) {
     Row(
@@ -416,6 +431,22 @@ private fun ModoAncho(icono: ImageVector, titulo: String, descripcion: String, f
         }
         Icon(Iconos.Siguiente, null, tint = Color.White)
     }
+}
+
+/** Explica el reto de la semana antes de empezar; avisa si se va a perder la partida en curso. */
+@Composable
+private fun DialogoReto(estado: EstadoInicio, alJugar: () -> Unit, alCerrar: () -> Unit) {
+    val reto = estado.reto ?: return
+    val n = reto.tamano
+    val mejor = estado.mejorReto?.let { "Tu mejor puntaje: ${formatoPuntos(it)}." } ?: "Aún no lo has completado."
+    val aviso = if (estado.enCurso != null && !estado.retoEnCurso) " Si juegas ahora, reemplaza tu partida en curso." else ""
+    DialogoPuzzly(
+        titulo = "Reto semanal · $n×$n",
+        mensaje = "El mismo puzzle para todos, de lunes a domingo. Repítelo las veces que quieras para mejorar; no suma al ranking del mes. $mejor$aviso",
+        icono = Iconos.Estrella,
+        textoConfirmar = if (estado.retoEnCurso) "Continuar" else "Jugar", alConfirmar = alJugar,
+        textoCancelar = "Ahora no", alCancelar = alCerrar
+    )
 }
 
 /** Barra inferior del Figma: Inicio, Ranking, Mis fotos y Perfil. */

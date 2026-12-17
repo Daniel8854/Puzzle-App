@@ -16,7 +16,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class Jugada(val modo: String, val dificultad: Int, val imagenId: String, val continuar: Boolean = false)
+data class Jugada(
+    val modo: String,
+    val dificultad: Int,
+    val imagenId: String,
+    val continuar: Boolean = false,
+    /** Semilla fija del reto semanal; null en una partida normal (mezcla al azar). */
+    val semillaReto: Long? = null
+)
 
 /** De dónde salen las imágenes que se muestran al elegir. */
 enum class FuenteImagenes { INCLUIDAS, EN_LINEA }

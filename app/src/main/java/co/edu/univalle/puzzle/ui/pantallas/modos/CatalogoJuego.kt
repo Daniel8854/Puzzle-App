@@ -15,6 +15,7 @@ import co.edu.univalle.puzzle.datos.catalogo.Ubicacion
 import co.edu.univalle.puzzle.motor.ResultadoPartida
 import co.edu.univalle.puzzle.datos.logros.RepositorioLogros
 import co.edu.univalle.puzzle.dominio.perfil.ReglasLogros
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import kotlinx.coroutines.flow.first
 
 /**
@@ -35,6 +36,9 @@ interface CatalogoJuego {
 
     /** Imagen al azar de la API, ya bajada, sin repetir las [excluir]; null sin conexión o sin clave. */
     suspend fun imagenAleatoriaEnLinea(excluir: List<String> = emptyList()): String? = null
+
+    /** Imagen de la API para el reto semanal, la misma para todos; null sin conexión o sin clave. */
+    suspend fun imagenDelReto(reto: RetoSemanal): String? = null
 }
 
 /**
@@ -61,6 +65,7 @@ fun catalogoJuego(context: Context): CatalogoJuego {
         override suspend fun todas() = repositorio.todas()
         override suspend fun buscarEnLinea(consulta: String, pagina: Int) = repositorio.buscarEnLinea(consulta, pagina)
         override suspend fun imagenAleatoriaEnLinea(excluir: List<String>) = repositorio.imagenAleatoriaEnLinea(excluir = excluir)
+        override suspend fun imagenDelReto(reto: RetoSemanal) = repositorio.imagenDelReto(reto)
         override suspend fun descargar(imagen: ImagenCatalogo) = repositorio.descargar(imagen)
         override suspend fun buscarLocal(id: String): ImagenCatalogo? {
             // Una imagen de Pixabay que el teléfono aún no tiene (duelo) se baja por su id.
