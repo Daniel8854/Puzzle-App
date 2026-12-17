@@ -71,7 +71,7 @@ import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 
 /**
  * Pantalla 03 · Inicio (T-30). Clásico y Contrarreloj empiezan de una vez con la dificultad elegida
- * y una imagen automática (el ícono de foto de cada tarjeta deja elegir la imagen a mano). «Reto semanal» abre el puzzle de la semana y «Retar a un amigo» abre Mis amigos para elegir a quién retar.
+ * y una imagen automática (el ícono de foto de cada tarjeta deja elegir la imagen a mano). Arriba están el reto semanal y «Retar a un amigo», que abre Mis amigos para elegir a quién.
  * Todo lo que se ve se puede tocar: el saludo abre el Perfil, la racha y el progreso también,
  * y «Ranking» lleva a la tabla. Mis fotos y Configuración ya están en la barra inferior y en el Perfil.
  */
@@ -135,6 +135,23 @@ private fun ContenidoInicio(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // Competir va de primero: en la encuesta fue lo que más haría volver a jugar.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AccesoCompetir(
+                        Iconos.Estrella, "Reto semanal",
+                        when {
+                            estado.preparando -> "Preparando…"
+                            estado.mejorReto != null -> "Tu mejor: ${formatoPuntos(estado.mejorReto)}"
+                            else -> estado.cierreReto
+                        },
+                        Brush.linearGradient(listOf(MoradoOscuro, MoradoVivo))
+                    ) { verReto = true }
+                    // «Retar a un amigo» lleva a Mis amigos para elegir a quién; de ahí se abre su perfil o se reta directo.
+                    AccesoCompetir(
+                        Iconos.Rayo, "Retar a un amigo", "Gana trofeos",
+                        Brush.linearGradient(listOf(RojoError, Color(0xFFE0506A)))
+                    ) { alNavegar(Rutas.misAmigosParaRetar()) }
+                }
                 // Primero la dificultad y después el modo: «Jugar» empieza de una vez y «Elegir imagen» abre la galería.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Titulo("Dificultad", Modifier.weight(1f))
@@ -155,21 +172,7 @@ private fun ContenidoInicio(
                         alElegirImagen = { alNavegar(Rutas.elegirImagen(ModoJuego.CONTRARRELOJ.clave, estado.dificultad.tamano)) }
                     ) { alJugar(ModoJuego.CONTRARRELOJ) }
                 }
-                ModoAncho(
-                    Iconos.Estrella, "Reto semanal",
-                    when {
-                        estado.preparando -> "Preparando…"
-                        estado.mejorReto != null -> "Tu mejor: ${formatoPuntos(estado.mejorReto)}"
-                        else -> estado.cierreReto
-                    },
-                    Brush.linearGradient(listOf(MoradoOscuro, MoradoVivo))
-                ) { verReto = true }
-                Titulo("Duelos VS")
-                // «Retar a un amigo» lleva a Mis amigos para elegir a quién; de ahí se abre su perfil o se reta directo.
-                ModoAncho(
-                    Iconos.Rayo, "Retar a un amigo", "Elige a quién y gana trofeos",
-                    Brush.linearGradient(listOf(RojoError, Color(0xFFE0506A)))
-                ) { alNavegar(Rutas.misAmigosParaRetar()) }
+                Titulo("Más duelos")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AccesoDuelo("🎲", "Rival al azar", "Contra cualquiera", listOf(TurquesaVivo, Color(0xFF3B82F6))) { alNavegar(Rutas.BUSCAR_RIVAL) }
                     AccesoDuelo("⚔️", "Mis duelos", "Desafíos e historial", listOf(MoradoVivo, Rosa)) { alNavegar(Rutas.DUELO) }
@@ -407,29 +410,28 @@ private fun RowScope.AccesoDuelo(emoji: String, titulo: String, detalle: String,
     }
 }
 
-/** Tarjeta de modo a todo lo ancho (Reto semanal, Duelo VS). */
+/** Tarjeta baja con ícono y dos líneas, para competir sin ocupar el espacio de los modos de juego. */
 @Composable
-private fun ModoAncho(icono: ImageVector, titulo: String, descripcion: String, fondo: Brush, alTocar: () -> Unit) {
+private fun RowScope.AccesoCompetir(icono: ImageVector, titulo: String, detalle: String, fondo: Brush, alTocar: () -> Unit) {
     Row(
         Modifier
-            .fillMaxWidth()
-            .heightIn(min = 84.dp)
+            .weight(1f)
+            .heightIn(min = 72.dp)
             .toqueVivo(alTocar, etiqueta = "Abrir $titulo")
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(fondo)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.2f)),
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center
-        ) { Icon(icono, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
+        ) { Icon(icono, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(titulo, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(descripcion, color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
+            Text(titulo, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(detalle, color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
         }
-        Icon(Iconos.Siguiente, null, tint = Color.White)
     }
 }
 
