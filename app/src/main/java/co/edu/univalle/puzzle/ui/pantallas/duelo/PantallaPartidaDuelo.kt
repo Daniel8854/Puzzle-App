@@ -160,85 +160,95 @@ private fun Tablero(
     LaunchedEffect(p.movimientos, p.pistas) { duelo.avanzar(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, p.pistas) }
     val c = Puntaje.coeficientes(dificultad)
     val jugadoS = (e.limiteMs / 1000 - estado.segundosVisibles).coerceAtLeast(0)
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        MarcadorVs(
-            dificultad = dificultad,
-            segundos = estado.segundosVisibles,
-            mio = AvanceDuelo(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, jugadoS * 1000, p.pistas),
-            rival = e.avanceRival ?: AvanceDuelo.inicial(dificultad),
-            jugadorRival = e.rival,
-            nombreRival = nombreRival,
-            conexionPropia = e.senalPropia.conexion,
-            conexionRival = e.senalRival.conexion,
-            alCerrar = alAbandonar
-        )
-        // T-74: 08 · avance del rival, 08b · rival sin conexión con «Esperando rival» y 15 s, 08c · sin conexión.
-        val aviso = ActividadRival.aviso(nombreRival, e.avanceRival, e.senalRival, e.senalPropia, e.ahoraMs - e.rivalVistoEnMs)
-        val colorAviso = when (aviso.tipo) {
-            TipoAviso.RIVAL_JUGANDO -> VerdeDuelo
-            TipoAviso.RIVAL_SIN_SENAL -> NaranjaDuelo
-            TipoAviso.SIN_CONEXION -> RojoDuelo
-        }
-        TarjetaDuelo {
-            Text("Actividad del rival", fontWeight = FontWeight.Bold)
-            Row(
-                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(colorAviso))
-                Text(aviso.texto, modifier = Modifier.weight(1f), fontWeight = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) FontWeight.Normal else FontWeight.SemiBold)
-                aviso.detalle?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) MaterialTheme.colorScheme.onSurfaceVariant else colorAviso,
-                        fontWeight = if (aviso.tipo == TipoAviso.RIVAL_SIN_SENAL) FontWeight.Bold else FontWeight.Normal
-                    )
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            MarcadorVs(
+                dificultad = dificultad,
+                segundos = estado.segundosVisibles,
+                mio = AvanceDuelo(p.piezasEnSuLugar, p.totalPiezas, p.movimientos, jugadoS * 1000, p.pistas),
+                rival = e.avanceRival ?: AvanceDuelo.inicial(dificultad),
+                jugadorRival = e.rival,
+                nombreRival = nombreRival,
+                conexionPropia = e.senalPropia.conexion,
+                conexionRival = e.senalRival.conexion,
+                alCerrar = alAbandonar
+            )
+            // T-74: 08 · avance del rival, 08b · rival sin conexión con «Esperando rival» y 15 s, 08c · sin conexión.
+            val aviso = ActividadRival.aviso(nombreRival, e.avanceRival, e.senalRival, e.senalPropia, e.ahoraMs - e.rivalVistoEnMs)
+            val colorAviso = when (aviso.tipo) {
+                TipoAviso.RIVAL_JUGANDO -> VerdeDuelo
+                TipoAviso.RIVAL_SIN_SENAL -> NaranjaDuelo
+                TipoAviso.SIN_CONEXION -> RojoDuelo
+            }
+            TarjetaDuelo {
+                Text("Actividad del rival", fontWeight = FontWeight.Bold)
+                Row(
+                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(colorAviso))
+                    Text(aviso.texto, modifier = Modifier.weight(1f), fontWeight = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) FontWeight.Normal else FontWeight.SemiBold)
+                    aviso.detalle?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (aviso.tipo == TipoAviso.RIVAL_JUGANDO) MaterialTheme.colorScheme.onSurfaceVariant else colorAviso,
+                            fontWeight = if (aviso.tipo == TipoAviso.RIVAL_SIN_SENAL) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Dato("${p.movimientos}", "Movimientos")
-            Dato("${p.piezasEnSuLugar}/${p.totalPiezas}", "Piezas OK")
-            Dato(formatoReloj(jugadoS), "Tiempo jugado")
-        }
-        Text(
-            "Fórmula de puntos: ${formatoPuntos(c.base)} − ${formatoDecimal(c.porSegundo)} por segundo − " +
-                "${formatoDecimal(c.porMovimiento)} por movimiento − ${c.porPista} por pista",
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(8.dp)) {
-            val original = e.imagen
-            if (verOriginal && original != null) {
-                // RF-16 también en el duelo: mientras se mantiene presionada la vista previa se ve la imagen completa.
-                // El reloj del duelo sigue corriendo, así que mirar tiene su costo para los dos por igual.
-                androidx.compose.foundation.Image(
-                    original, "Imagen original", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
-                )
-            } else TableroPuzzle(
-                tablero = p.tablero,
-                alMover = { posicion ->
-                    val antes = vm.partidaActual().movimientos
-                    vm.mover(posicion)
-                    val ahora = vm.partidaActual()
-                    if (ahora.movimientos == antes && !ahora.enPausa && !ahora.terminada) efectos.error()
-                },
-                imagen = e.imagen,
-                bloqueado = p.terminada,
-                pista = estado.pista,
-                modifier = Modifier.fillMaxWidth()
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Dato("${p.movimientos}", "Movimientos")
+                Dato("${p.piezasEnSuLugar}/${p.totalPiezas}", "Piezas OK")
+                Dato(formatoReloj(jugadoS), "Tiempo jugado")
+            }
+            Text(
+                "Fórmula de puntos: ${formatoPuntos(c.base)} − ${formatoDecimal(c.porSegundo)} por segundo − " +
+                    "${formatoDecimal(c.porMovimiento)} por movimiento − ${c.porPista} por pista",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(8.dp)) {
+                val original = e.imagen
+                if (verOriginal && original != null) {
+                    // RF-16 también en el duelo: mientras se mantiene presionada la vista previa se ve la imagen completa.
+                    // El reloj del duelo sigue corriendo, así que mirar tiene su costo para los dos por igual.
+                    androidx.compose.foundation.Image(
+                        original, "Imagen original", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                    )
+                } else TableroPuzzle(
+                    tablero = p.tablero,
+                    alMover = { posicion ->
+                        val antes = vm.partidaActual().movimientos
+                        vm.mover(posicion)
+                        val ahora = vm.partidaActual()
+                        if (ahora.movimientos == antes && !ahora.enPausa && !ahora.terminada) efectos.error()
+                    },
+                    imagen = e.imagen,
+                    bloqueado = p.terminada,
+                    pista = estado.pista,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            e.imagen?.let { imagen ->
+                co.edu.univalle.puzzle.ui.pantallas.partida.VistaPrevia(imagen, alPresionar = { verOriginal = it })
+            }
+            // T-74 (RF-29): «Abandonar duelo» pide confirmación (08d) y el rival gana de inmediato.
+            OutlinedButton(
+                onClick = alAbandonar,
+                enabled = !p.terminada,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, RojoDuelo),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text("Abandonar duelo", color = rojoTexto(), fontWeight = FontWeight.SemiBold) }
         }
-        e.imagen?.let { imagen ->
-            co.edu.univalle.puzzle.ui.pantallas.partida.VistaPrevia(imagen, alPresionar = { verOriginal = it })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // La pista queda fija abajo: se ve sin desplazar la pantalla.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
             Herramienta(
                 "?", "Pista", "${Pistas.maximo(p.tablero.tamano) - p.pistas} · −${c.porPista} pts",
                 habilitada = p.puedePedirPista && estado.pista == null,
@@ -246,14 +256,6 @@ private fun Tablero(
                 alTocar = vm::pedirPista
             )
         }
-        // T-74 (RF-29): «Abandonar duelo» pide confirmación (08d) y el rival gana de inmediato.
-        OutlinedButton(
-            onClick = alAbandonar,
-            enabled = !p.terminada,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, RojoDuelo),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text("Abandonar duelo", color = rojoTexto(), fontWeight = FontWeight.SemiBold) }
     }
 }
 

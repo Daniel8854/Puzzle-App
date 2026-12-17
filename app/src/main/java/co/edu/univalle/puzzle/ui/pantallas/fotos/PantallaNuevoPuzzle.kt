@@ -65,81 +65,91 @@ fun PantallaNuevoPuzzle(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            co.edu.univalle.puzzle.ui.tema.BotonAtras(alVolver)
-            Column {
-                Text("Nuevo puzzle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Desde tu foto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) contenido@{
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                co.edu.univalle.puzzle.ui.tema.BotonAtras(alVolver)
+                Column {
+                    Text("Nuevo puzzle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Desde tu foto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        }
 
-        if (e.cargando) {
-            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return@Column
-        }
-        e.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (e.foto == null) return@Column
+            if (e.cargando) {
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                return@contenido
+            }
+            e.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (e.foto == null) return@contenido
 
-        val n = e.dificultad.tamano
-        // Vista previa con los cortes de la dificultad elegida.
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            e.imagen?.let { Image(it, "Tu foto", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-            Canvas(Modifier.fillMaxSize()) {
-                for (i in 1 until n) {
-                    val x = size.width * i / n
-                    val y = size.height * i / n
-                    drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
-                    drawLine(Color.White, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+            val n = e.dificultad.tamano
+            // Vista previa con los cortes de la dificultad elegida.
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                e.imagen?.let { Image(it, "Tu foto", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                Canvas(Modifier.fillMaxSize()) {
+                    for (i in 1 until n) {
+                        val x = size.width * i / n
+                        val y = size.height * i / n
+                        drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                        drawLine(Color.White, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                    }
+                }
+                Text(
+                    "⤢ Recortar",
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.55f)).clickable(role = Role.Button, onClick = alRecortar)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+                Text(
+                    "${n * n - 1} + 1 vacía",
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+
+            CampoAcceso(
+                etiqueta = "Nombre del puzzle",
+                valor = e.nombre,
+                alCambiar = vm::cambiarNombre,
+                placeholder = "Ej.: Mi perro Max",
+                ayuda = "${e.nombre.trim().length}/${NombrePuzzle.MAXIMO}",
+                error = e.errorNombre
+            )
+
+            Text("Dificultad", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dificultad.entries.forEach { d ->
+                    FilterChip(selected = d == e.dificultad, onClick = { vm.elegirDificultad(d) }, label = { Text("${d.tamano}×${d.tamano} ${d.nombre}") })
+                }
+            }
+            Text("Modo", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModoJuego.entries.forEach { m ->
+                    FilterChip(selected = m == e.modo, onClick = { vm.elegirModo(m) }, label = { Text(m.nombre) })
                 }
             }
             Text(
-                "⤢ Recortar",
-                color = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.55f)).clickable(role = Role.Button, onClick = alRecortar)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                "Los puzzles con tus fotos no suman al ranking ni al récord.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(
-                "${n * n - 1} + 1 vacía",
-                color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 6.dp)
-            )
+
+            BotonSecundario("Guardar en Mis fotos", vm::guardar)
+            TextButton(onClick = alVolver, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Cancelar") }
         }
-
-        CampoAcceso(
-            etiqueta = "Nombre del puzzle",
-            valor = e.nombre,
-            alCambiar = vm::cambiarNombre,
-            placeholder = "Ej.: Mi perro Max",
-            ayuda = "${e.nombre.trim().length}/${NombrePuzzle.MAXIMO}",
-            error = e.errorNombre
-        )
-
-        Text("Dificultad", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Dificultad.entries.forEach { d ->
-                FilterChip(selected = d == e.dificultad, onClick = { vm.elegirDificultad(d) }, label = { Text("${d.tamano}×${d.tamano} ${d.nombre}") })
+        // «Jugar ahora» queda fijo abajo: se ve sin desplazar la pantalla.
+        if (!e.cargando && e.foto != null) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+                BotonPrincipal("Jugar ahora", habilitado = true, cargando = e.guardando, alPulsar = vm::jugarAhora)
             }
         }
-        Text("Modo", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModoJuego.entries.forEach { m ->
-                FilterChip(selected = m == e.modo, onClick = { vm.elegirModo(m) }, label = { Text(m.nombre) })
-            }
-        }
-        Text(
-            "Los puzzles con tus fotos no suman al ranking ni al récord.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        BotonPrincipal("Jugar ahora", habilitado = true, cargando = e.guardando, alPulsar = vm::jugarAhora)
-        BotonSecundario("Guardar en Mis fotos", vm::guardar)
-        TextButton(onClick = alVolver, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Cancelar") }
     }
 }
