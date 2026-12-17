@@ -20,6 +20,8 @@ interface FuenteEnLinea {
     /** false cuando falta la clave de la API: la app sigue funcionando solo con las incluidas. */
     val disponible: Boolean
     suspend fun buscar(consulta: String, pagina: Int): List<ImagenCatalogo>
+    /** Muchas imágenes buenas de un [tema], para el sorteo del reto semanal. */
+    suspend fun destacadas(tema: String): List<ImagenCatalogo> = buscar(tema, 1)
     suspend fun porId(id: String): ImagenCatalogo?
     suspend fun bajar(direccion: String): ByteArray
 }
@@ -35,6 +37,13 @@ class FuentePixabay(private val clave: String) : FuenteEnLinea {
     override suspend fun buscar(consulta: String, pagina: Int): List<ImagenCatalogo> {
         val q = URLEncoder.encode(consulta.trim(), "UTF-8")
         return leer("q=$q&page=$pagina&per_page=$POR_PAGINA&order=popular")
+    }
+
+    /** Las premiadas por los editores de Pixabay: son de buena calidad y la lista cambia poco. */
+    override suspend fun destacadas(tema: String): List<ImagenCatalogo> {
+        val q = URLEncoder.encode(tema, "UTF-8")
+        return leer("q=$q&per_page=$MAXIMO_API&order=popular&editors_choice=true")
+            .ifEmpty { leer("q=$q&per_page=$MAXIMO_API&order=popular") }
     }
 
     override suspend fun porId(id: String): ImagenCatalogo? {
@@ -68,6 +77,7 @@ class FuentePixabay(private val clave: String) : FuenteEnLinea {
     companion object {
         private const val BASE = "https://pixabay.com/api/"
         const val POR_PAGINA = 24
+        private const val MAXIMO_API = 200
 
         fun esDireccionDePixabay(direccion: String): Boolean =
             Regex("^https://([a-z0-9-]+\\.)*pixabay\\.com/.*").matches(direccion)

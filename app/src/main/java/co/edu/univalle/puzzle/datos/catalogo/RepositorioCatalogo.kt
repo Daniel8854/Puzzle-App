@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import kotlin.random.Random
 import org.json.JSONObject
 import java.io.File
@@ -60,6 +61,25 @@ class RepositorioCatalogo(context: Context, private val enLinea: FuenteEnLinea? 
                 val candidatas = buscarEnLinea(tema, aleatorio.nextInt(1, 6)).ifEmpty { buscarEnLinea(tema, 1) }
                     .filter { it.id !in excluir }
                 candidatas.takeIf { it.isNotEmpty() }?.let { descargar(it[aleatorio.nextInt(it.size)]).id }
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * Imagen del reto semanal, sacada de la API y ya bajada. La primera vez que sale se anota, así no cambia
+     * durante la semana en este teléfono. null sin conexión o sin clave; quien llama decide el respaldo.
+     */
+    suspend fun imagenDelReto(reto: RetoSemanal): String? = withContext(Dispatchers.IO) {
+        val nota = File(carpeta, "reto.txt")
+        val anotada = runCatching { nota.readText().split(' ') }.getOrNull()
+            ?.takeIf { it.size == 2 && it[0] == "${reto.semilla}" }?.get(1)
+        withTimeoutOrNull(TIEMPO_API_MS) {
+            runCatching {
+                if (anotada != null) return@runCatching resolver(anotada)?.id
+                val fuente = enLinea?.takeIf { it.disponible } ?: return@runCatching null
+                val candidatas = fuente.destacadas(reto.tema)
+                val ganadora = reto.sortear(candidatas.map { it.id }) ?: return@runCatching null
+                descargar(candidatas.first { it.id == ganadora }).id.also { nota.writeText("${reto.semilla} $it") }
             }.getOrNull()
         }
     }

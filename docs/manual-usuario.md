@@ -38,6 +38,16 @@ Dificultad: **Fácil 3×3**, **Medio 4×4** y **Difícil 5×5**. Puedes elegir l
 la elija; con **«Siguiente puzzle»** al terminar te toca una imagen nueva de internet (sin conexión usa las que ya tienes). También puedes jugar con tus **propias fotos** (Mis fotos): esas partidas no suman al ranking,
 porque tus fotos son privadas.
 
+### Reto semanal
+
+En Inicio, **Reto semanal** abre un puzzle grande, de **6×6 o 7×7**, que es **el mismo para todos**: igual imagen,
+tamaño y mezcla. Cambia cada lunes (hora de Colombia) y el tamaño sale al azar. La imagen viene de internet; sin
+conexión se juega el mismo tablero con una imagen incluida en la app. Puedes repetirlo para mejorar: la tarjeta
+muestra tu mejor puntaje de la semana. El reto no suma al ranking del mes.
+
+Empiezas con 4.000 puntos en 6×6 (hasta 10 pistas de −200) o 5.000 en 7×7 (hasta 12 pistas de −250), y pierdes 0,5
+por segundo y 1 por movimiento.
+
 ### Durante la partida
 
 - **Pista:** resalta en naranja la pieza que conviene mover. Hay hasta **3 en 3×3, 5 en 4×4 y 8 en 5×5** por

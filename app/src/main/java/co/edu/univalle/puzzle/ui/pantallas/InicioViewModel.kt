@@ -10,10 +10,12 @@ import co.edu.univalle.puzzle.datos.local.SesionLocal
 import co.edu.univalle.puzzle.datos.nube.Nube
 import co.edu.univalle.puzzle.datos.progreso.RepositorioProgreso
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
 import co.edu.univalle.puzzle.ui.pantallas.modos.catalogoJuego
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -39,8 +41,15 @@ data class EstadoInicio(
     val jugada: Jugada? = null,
     /** Avatar elegido (null si no hay perfil, p. ej. invitado) y foto propia en base64. */
     val avatar: Int? = null,
-    val foto: String? = null
-)
+    val foto: String? = null,
+    /** El reto de esta semana, cuánto le queda y el mejor puntaje del jugador (null si no lo ha completado). */
+    val reto: RetoSemanal? = null,
+    val cierreReto: String = "",
+    val mejorReto: Int? = null
+) {
+    /** La partida guardada es la del reto de esta semana. */
+    val retoEnCurso: Boolean get() = reto != null && enCurso?.semilla == reto.semilla && enCurso.tamano == reto.tamano
+}
 
 data class PartidaEnCurso(
     val modo: String,
@@ -49,7 +58,8 @@ data class PartidaEnCurso(
     val movimientos: Int,
     val tiempoMs: Long,
     val piezasEnSuLugar: Int,
-    val totalPiezas: Int
+    val totalPiezas: Int,
+    val semilla: Long = 0
 )
 
 /** El avatar del jugador: el personaje elegido y, si la puso, su foto (miniatura en base64). */
@@ -70,6 +80,12 @@ interface FuenteInicio {
 
     fun enCurso(): Flow<PartidaEnCurso?>
 
+    /** Mejor puntaje del jugador en el reto semanal; null si no lo ha completado. */
+    fun mejorDelReto(reto: RetoSemanal): Flow<Int?> = flowOf(null)
+
+    /** Imagen de la API para el reto (ya bajada), la misma para todos; null sin conexión. */
+    suspend fun imagenDelReto(reto: RetoSemanal): String? = null
+
     suspend fun imagenesDisponibles(): List<String>
 
     suspend fun imagenesRecientes(): List<String>
@@ -80,13 +96,16 @@ interface FuenteInicio {
 
 class InicioViewModel(
     private val fuente: FuenteInicio,
-    private val aleatorio: Random = Random.Default
+    private val aleatorio: Random = Random.Default,
+    private val reloj: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(EstadoInicio())
     val estado: StateFlow<EstadoInicio> = _estado.asStateFlow()
+    private var mejorReto: Job? = null
 
     init {
+        actualizarReto()
         viewModelScope.launch {
             runCatching { fuente.nombre() }.getOrNull()?.let { n -> _estado.update { it.copy(nombre = n) } }
         }
@@ -111,6 +130,42 @@ class InicioViewModel(
         }
     }
 
+    /** Se llama al volver a Inicio: cambia los días que quedan y, si ya es lunes, el reto. */
+    fun actualizarReto() {
+        val ahora = reloj()
+        val reto = RetoSemanal.de(ahora)
+        val cambio = reto != _estado.value.reto
+        _estado.update {
+            it.copy(reto = reto, cierreReto = reto.textoCierre(ahora), mejorReto = if (cambio) null else it.mejorReto)
+        }
+        if (!cambio) return
+        mejorReto?.cancel()
+        mejorReto = viewModelScope.launch {
+            fuente.mejorDelReto(reto).collect { m -> _estado.update { it.copy(mejorReto = m) } }
+        }
+    }
+
+    /** Juega el reto de la semana; si ya estaba en curso, lo continúa. */
+    fun jugarReto() {
+        val e = _estado.value
+        val reto = e.reto ?: return
+        if (e.preparando) return
+        if (e.retoEnCurso) return continuar()
+        _estado.update { it.copy(preparando = true, error = null) }
+        viewModelScope.launch {
+            // Sin conexión el tablero es el mismo, pero con una imagen incluida en la app.
+            val imagen = runCatching { fuente.imagenDelReto(reto) }.getOrNull()
+                ?: reto.respaldo(runCatching { fuente.imagenesDisponibles() }.getOrDefault(emptyList()))
+            _estado.update {
+                if (imagen == null) it.copy(preparando = false, error = "No se pudo abrir el reto. Inténtalo de nuevo.")
+                else it.copy(
+                    preparando = false,
+                    jugada = Jugada(ModoJuego.CLASICO.clave, reto.tamano, imagen, semillaReto = reto.semilla)
+                )
+            }
+        }
+    }
+
     fun elegirDificultad(dificultad: Dificultad) = _estado.update { it.copy(dificultad = dificultad) }
 
     fun jugar(modo: ModoJuego) {
@@ -131,7 +186,8 @@ class InicioViewModel(
 
     fun continuar() {
         val p = _estado.value.enCurso ?: return
-        _estado.update { it.copy(jugada = Jugada(p.modo, p.tamano, p.imagenId, continuar = true)) }
+        val semillaReto = if (_estado.value.retoEnCurso) p.semilla else null
+        _estado.update { it.copy(jugada = Jugada(p.modo, p.tamano, p.imagenId, continuar = true, semillaReto = semillaReto)) }
     }
 
     fun navegacionHecha() = _estado.update { it.copy(jugada = null) }
@@ -170,9 +226,13 @@ fun fuenteInicio(context: Context): FuenteInicio {
         override fun enCurso() = progreso.partidaEnCursoFlujo().map { g ->
             g?.let {
                 val p = it.aPartida()
-                PartidaEnCurso(it.modo, it.tamano, it.imagenId, it.movimientos, it.tiempoMs, p.piezasEnSuLugar, p.totalPiezas)
+                PartidaEnCurso(it.modo, it.tamano, it.imagenId, it.movimientos, it.tiempoMs, p.piezasEnSuLugar, p.totalPiezas, it.semilla)
             }
         }
+
+        override fun mejorDelReto(reto: RetoSemanal) = progreso.mejorDelReto(reto)
+
+        override suspend fun imagenDelReto(reto: RetoSemanal) = catalogo.imagenDelReto(reto)
 
         override suspend fun imagenesDisponibles() = catalogo.todas().filter { it.disponibleSinConexion }.map { it.id }
 

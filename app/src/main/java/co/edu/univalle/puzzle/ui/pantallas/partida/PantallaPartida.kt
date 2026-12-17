@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.edu.univalle.puzzle.datos.progreso.esFotoPropia
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import co.edu.univalle.puzzle.motor.FinPartida
 import co.edu.univalle.puzzle.motor.Pistas
 import co.edu.univalle.puzzle.motor.Puntaje
@@ -89,6 +90,8 @@ fun PantallaPartida(
     imagenId: String,
     alVolver: () -> Unit,
     continuar: Boolean = false,
+    /** Semilla del reto semanal; null en una partida normal. */
+    semillaReto: Long? = null,
     alSiguiente: (modo: String, dificultad: Int, imagenId: String) -> Unit = { _, _, _ -> },
     alRetar: () -> Unit = {},
     alInicio: () -> Unit = alVolver,
@@ -98,9 +101,12 @@ fun PantallaPartida(
     val context = LocalContext.current
     val modoJuego = ModoJuego.desde(modo)
     val nivel = dificultadDe(dificultad)
+    // El reto semanal usa tableros de 6×6 y 7×7, que no están entre las dificultades de los otros modos.
+    val tamano = if (dificultad in RetoSemanal.TAMANOS) dificultad else nivel.tamano
+    val nombreModo = if (semillaReto != null) "Reto semanal" else modoJuego.nombre
 
     val entorno: EntornoPartidaViewModel = viewModel(
-        factory = EntornoPartidaViewModel.fabrica(imagenId, modoJuego.clave, nivel.tamano, context, continuar)
+        factory = EntornoPartidaViewModel.fabrica(imagenId, modoJuego.clave, tamano, context, continuar, semillaReto)
     )
     val entornoActual by entorno.estado.collectAsStateWithLifecycle()
     LaunchedEffect(entornoActual.siguiente) {
@@ -133,7 +139,7 @@ fun PantallaPartida(
     )
     val estado by vm.estado.collectAsStateWithLifecycle()
     val partida = estado.partida
-    val porPista = Puntaje.coeficientes(nivel.tamano).porPista
+    val porPista = Puntaje.coeficientes(tamano).porPista
     val ajustes = entornoActual.preferencias
 
     // RF-49: sonido y vibración en cada movimiento, si están activos en Configuración.
@@ -162,7 +168,7 @@ fun PantallaPartida(
         PantallaResultado(
             resumen = final,
             titulo = entornoActual.titulo,
-            detalle = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano}",
+            detalle = "$nombreModo · $tamano×$tamano",
             imagen = entornoActual.imagen,
             alSiguiente = entorno::siguiente,
             preparando = entornoActual.preparandoSiguiente,
@@ -203,7 +209,7 @@ fun PantallaPartida(
         ) {
             EncabezadoPartida(
                 titulo = entornoActual.titulo,
-                subtitulo = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano} ${nivel.nombre}",
+                subtitulo = "$nombreModo · $tamano×$tamano ${if (tamano == nivel.tamano) nivel.nombre else "Experto"}",
                 alVolver = salir,
                 alPausar = pausarYGuardar
             )
@@ -219,7 +225,7 @@ fun PantallaPartida(
                 Dato("${partida.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
                 // Los puntos bajan con el tiempo, los movimientos y las pistas: se ven en vivo para entender el puntaje.
                 val jugadoS = if (contrarreloj) ((modoJuego.limiteMs(nivel) ?: 0L) / 1000 - estado.segundosVisibles).coerceAtLeast(0) else estado.segundosVisibles
-                val puntosAhora = Puntaje.calcular(nivel.tamano, true, jugadoS * 1000, partida.movimientos, partida.pistas)
+                val puntosAhora = Puntaje.calcular(tamano, true, jugadoS * 1000, partida.movimientos, partida.pistas)
                 Dato(co.edu.univalle.puzzle.ui.juego.formatoPuntos(puntosAhora), "Puntos", Verde)
             }
             Box(
@@ -281,12 +287,12 @@ fun PantallaPartida(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Herramienta(
-                "?", "Pista", "${Pistas.maximo(nivel.tamano) - partida.pistas} · −$porPista pts",
+                "?", "Pista", "${Pistas.maximo(tamano) - partida.pistas} · −$porPista pts",
                 habilitada = partida.puedePedirPista && estado.pista == null,
                 colorIcono = NaranjaPista.copy(alpha = 0.25f),
                 alTocar = vm::pedirPista
             )
-            Herramienta("↻", "Reiniciar", "Mezclar de nuevo", habilitada = !partida.terminada, alTocar = entorno::reiniciar)
+            Herramienta("↻", "Reiniciar", if (semillaReto != null) "Desde el inicio" else "Mezclar de nuevo", habilitada = !partida.terminada, alTocar = entorno::reiniciar)
             Herramienta("⚑", "Abandonar", "Sin resultado", habilitada = !partida.terminada) { confirmarAbandono = true }
         }
     }
@@ -300,7 +306,7 @@ fun PantallaPartida(
             resumen = "${formatoReloj(estado.segundosVisibles)} · ${partida.movimientos} movimientos",
             alContinuar = vm::reanudar,
             alReiniciar = entorno::reiniciar,
-            alJuegoNuevo = { alJuegoNuevo(modoJuego.clave, nivel.tamano) },
+            alJuegoNuevo = { alJuegoNuevo(modoJuego.clave, tamano) },
             alComoSeJuega = { verTutorial = true },
             alSalir = {
                 entorno.guardar(vm.partidaActual())

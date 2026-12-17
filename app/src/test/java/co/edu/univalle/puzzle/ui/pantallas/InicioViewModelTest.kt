@@ -1,6 +1,7 @@
 package co.edu.univalle.puzzle.ui.pantallas
 
 import co.edu.univalle.puzzle.dominio.juego.ImagenAutomatica
+import co.edu.univalle.puzzle.dominio.reto.RetoSemanal
 import co.edu.univalle.puzzle.motor.Dificultad
 import co.edu.univalle.puzzle.ui.pantallas.modos.Jugada
 import co.edu.univalle.puzzle.ui.pantallas.modos.ModoJuego
@@ -43,6 +44,10 @@ class InicioViewModelTest {
         override fun records() = mejores
         val guardada = MutableStateFlow<PartidaEnCurso?>(null)
         override fun enCurso() = guardada
+        val mejorReto = MutableStateFlow<Int?>(null)
+        override fun mejorDelReto(reto: RetoSemanal) = mejorReto
+        var imagenApi: String? = null
+        override suspend fun imagenDelReto(reto: RetoSemanal) = imagenApi
         override suspend fun imagenesDisponibles() = disponibles
         override suspend fun imagenesRecientes() = recientes
     }
@@ -137,5 +142,59 @@ class InicioViewModelTest {
         assertEquals(12, vm.estado.value.enCurso?.movimientos)
         vm.continuar()
         assertEquals(Jugada("contrarreloj", 4, "playa", continuar = true), vm.estado.value.jugada)
+    }
+
+    // ---------- Reto semanal ----------
+
+    @Test
+    fun `el reto se juega en Clasico con su semilla, su tamano y la imagen de la API`() = runTest(despachador) {
+        val vm = InicioViewModel(FuenteFalsa(listOf("a", "b")).apply { imagenApi = "pixabay:9" })
+        advanceUntilIdle()
+        val reto = vm.estado.value.reto!!
+        vm.jugarReto()
+        advanceUntilIdle()
+        assertEquals(
+            Jugada(ModoJuego.CLASICO.clave, reto.tamano, "pixabay:9", semillaReto = reto.semilla),
+            vm.estado.value.jugada
+        )
+    }
+
+    @Test
+    fun `sin conexion el reto usa una imagen incluida con el mismo tablero`() = runTest(despachador) {
+        val vm = InicioViewModel(FuenteFalsa(listOf("a", "b")))
+        advanceUntilIdle()
+        val reto = vm.estado.value.reto!!
+        vm.jugarReto()
+        advanceUntilIdle()
+        assertEquals(reto.respaldo(listOf("a", "b")), vm.estado.value.jugada!!.imagenId)
+        assertEquals(reto.semilla, vm.estado.value.jugada!!.semillaReto)
+    }
+
+    @Test
+    fun `si el reto estaba en curso lo continua`() = runTest(despachador) {
+        val fuente = FuenteFalsa(listOf("a"))
+        val vm = InicioViewModel(fuente)
+        advanceUntilIdle()
+        val reto = vm.estado.value.reto!!
+        fuente.guardada.value = PartidaEnCurso("clasico", reto.tamano, "a", 4, 9_000, 2, 35, reto.semilla)
+        advanceUntilIdle()
+        vm.jugarReto()
+        advanceUntilIdle()
+        assertTrue(vm.estado.value.jugada!!.continuar)
+        assertEquals(reto.semilla, vm.estado.value.jugada!!.semillaReto)
+    }
+
+    @Test
+    fun `el lunes cambia el reto y muestra el mejor puntaje`() = runTest(despachador) {
+        var ahora = 1_797_000_000_000L
+        val fuente = FuenteFalsa(listOf("a"))
+        val vm = InicioViewModel(fuente, reloj = { ahora })
+        fuente.mejorReto.value = 1_850
+        advanceUntilIdle()
+        assertEquals(1_850, vm.estado.value.mejorReto)
+        val primero = vm.estado.value.reto!!
+        ahora += 7 * 86_400_000L
+        vm.actualizarReto()
+        assertEquals(primero.lunes.plusWeeks(1), vm.estado.value.reto!!.lunes)
     }
 }
