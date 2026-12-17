@@ -11,13 +11,13 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -45,8 +50,10 @@ import co.edu.univalle.puzzle.motor.posicionesMovibles
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import co.edu.univalle.puzzle.motor.Mezcla
 import co.edu.univalle.puzzle.motor.Recortes
@@ -163,7 +170,8 @@ fun TableroPuzzle(
                         imagen = imagen,
                         mostrarNumero = mostrarNumeros,
                         resaltada = posicion == pista,
-                        flecha = if (flechas && !bloqueado) tablero.flechaHaciaHueco(posicion) else null,
+                        flecha = if (flechas && !bloqueado) tablero.direccionAlHueco(posicion) else null,
+                        lado = ladoPiezaDp,
                         modifier = Modifier.offset { desplazamiento }.size(ladoPiezaDp).then(accesible).padding(1.5.dp)
                     )
                 }
@@ -181,8 +189,9 @@ private fun Pieza(
     imagen: ImageBitmap?,
     mostrarNumero: Boolean,
     resaltada: Boolean,
+    lado: Dp,
     modifier: Modifier,
-    flecha: String? = null
+    flecha: Direccion? = null
 ) {
     Box(
         modifier
@@ -211,13 +220,39 @@ private fun Pieza(
                 modifier = if (imagen != null) Modifier.align(Alignment.TopStart).padding(4.dp) else Modifier
             )
         }
-        if (flecha != null) {
-            Text(
-                flecha,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(if (mostrarNumero && imagen == null) Alignment.BottomEnd else Alignment.Center).padding(2.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp)
-            )
+        if (flecha != null) FlechaAlHueco(flecha, lado, sobreImagen = imagen != null)
+    }
+}
+
+/**
+ * Flecha de ayuda (RF-49): va centrada en el borde de la pieza que da al hueco, así no tapa el número ni el
+ * centro de la imagen. Sobre una imagen lleva un círculo oscuro para que se vea con cualquier color.
+ */
+@Composable
+private fun BoxScope.FlechaAlHueco(direccion: Direccion, ladoPieza: Dp, sobreImagen: Boolean) {
+    val alineacion = when (direccion) {
+        Direccion.ARRIBA -> Alignment.TopCenter
+        Direccion.ABAJO -> Alignment.BottomCenter
+        Direccion.IZQUIERDA -> Alignment.CenterStart
+        Direccion.DERECHA -> Alignment.CenterEnd
+    }
+    // El dibujo apunta a la derecha y se gira según la dirección.
+    val giro = when (direccion) {
+        Direccion.DERECHA -> 0f
+        Direccion.ABAJO -> 90f
+        Direccion.IZQUIERDA -> 180f
+        Direccion.ARRIBA -> 270f
+    }
+    val color = if (sobreImagen) Color.White else MaterialTheme.colorScheme.onPrimary
+    Canvas(Modifier.align(alineacion).padding(4.dp).size((ladoPieza * 0.26f).coerceIn(13.dp, 20.dp))) {
+        if (sobreImagen) drawCircle(Color.Black.copy(alpha = 0.5f))
+        val punta = Path().apply {
+            moveTo(size.width * 0.40f, size.height * 0.27f)
+            lineTo(size.width * 0.63f, size.height * 0.50f)
+            lineTo(size.width * 0.40f, size.height * 0.73f)
+        }
+        rotate(giro) {
+            drawPath(punta, color, style = Stroke(size.width * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
@@ -225,5 +260,5 @@ private fun Pieza(
 @Preview(showBackground = true, widthDp = 360)
 @Composable
 private fun VistaTablero() = PuzzleTheme {
-    TableroPuzzle(Mezcla.mezclar(4, 7L), alMover = {}, modifier = Modifier.padding(16.dp))
+    TableroPuzzle(Mezcla.mezclar(4, 7L), alMover = {}, modifier = Modifier.padding(16.dp), flechas = true)
 }
