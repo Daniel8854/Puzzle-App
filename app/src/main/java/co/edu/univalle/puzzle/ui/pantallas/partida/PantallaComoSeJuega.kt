@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +32,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import co.edu.univalle.puzzle.motor.Tablero
+import co.edu.univalle.puzzle.motor.mover
 import co.edu.univalle.puzzle.ui.acceso.BotonPrincipal
+import co.edu.univalle.puzzle.ui.juego.TableroPuzzle
 import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 
 private val Verde = Color(0xFF3CC29A)
@@ -51,46 +56,95 @@ fun PantallaComoSeJuega(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text("Cómo se juega", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Puzzle deslizante", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        Paso(1, "Hay una casilla vacía", "La imagen está dividida en piezas y falta una. Ese espacio es la clave.") {
-            MiniTablero(vacia = 4, movibles = emptySet())
-        }
-        Paso(2, "Desliza hacia el hueco", "Solo se mueven las piezas que están al lado del espacio vacío: arriba, abajo o a los lados.") {
-            MiniTablero(vacia = 4, movibles = setOf(1, 3, 5, 7))
-        }
-        Paso(3, "Arma la imagen", "Cada partida empieza con puntos de base y los pierdes con el tiempo, los movimientos y las pistas. Los ves bajar en vivo.") {
-            MiniTablero(vacia = 8, movibles = emptySet(), resuelto = true)
-        }
-
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Naranja.copy(alpha = 0.14f)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Consejo", fontWeight = FontWeight.Bold, color = Naranja)
-            Text("Arma primero la fila de arriba y la columna izquierda; luego el resto es más fácil.")
-        }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
+                    Text("Cómo se juega", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Puzzle deslizante", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
-        BotonPrincipal("Entendido", habilitado = true, alPulsar = { alEntendido(conCasilla && noVolver) })
-        if (conCasilla) {
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { noVolver = !noVolver },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+            Paso(1, "Hay una casilla vacía", "La imagen está dividida en piezas y falta una. Ese espacio es la clave.") {
+                MiniTablero(vacia = 4, movibles = emptySet())
+            }
+            Paso(2, "Arrastra o toca una pieza", "Solo se mueven las piezas que están al lado del espacio vacío: arriba, abajo o a los lados.") {
+                MiniTablero(vacia = 4, movibles = setOf(1, 3, 5, 7))
+            }
+            Practica()
+            Paso(3, "Arma la imagen", "Cada partida empieza con puntos de base y los pierdes con el tiempo, los movimientos y las pistas. Los ves bajar en vivo.") {
+                MiniTablero(vacia = 8, movibles = emptySet(), resuelto = true)
+            }
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Naranja.copy(alpha = 0.14f)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Checkbox(checked = noVolver, onCheckedChange = { noVolver = it })
-                Text("No volver a mostrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Consejo", fontWeight = FontWeight.Bold, color = Naranja)
+                Text("Arma primero la fila de arriba y la columna izquierda; luego el resto es más fácil.")
             }
         }
+        // «Entendido» queda fijo abajo: se ve sin desplazar la pantalla.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)) {
+            BotonPrincipal("Entendido", habilitado = true, alPulsar = { alEntendido(conCasilla && noVolver) })
+            if (conCasilla) {
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { noVolver = !noVolver },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Checkbox(checked = noVolver, onCheckedChange = { noVolver = it })
+                    Text("No volver a mostrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+// Práctica: se resuelve con dos movimientos, primero la 5 hacia arriba y después la 8 hacia la izquierda.
+private val InicioPractica = Tablero.desde(3, listOf(1, 2, 3, 4, 0, 6, 7, 5, 8))
+
+/** Tablero de verdad dentro del tutorial, para aprender el gesto antes de que corra el reloj. */
+@Composable
+private fun Practica() {
+    var tablero by remember { mutableStateOf(InicioPractica) }
+    val resuelto = tablero.estaResuelto()
+    val ayuda = when {
+        resuelto -> null
+        tablero == InicioPractica -> 7
+        tablero == InicioPractica.mover(7) -> 8
+        else -> null
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Pruébalo aquí", fontWeight = FontWeight.Bold)
+        Text(
+            when {
+                resuelto -> "¡Eso es! Así se arma el puzzle."
+                ayuda != null -> "Arrastra la pieza ${tablero.piezaEn(ayuda)} hacia el hueco, o tócala."
+                else -> "Sigue moviendo las piezas, o empieza de nuevo."
+            },
+            style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TableroPuzzle(
+            tablero = tablero,
+            alMover = { posicion -> tablero.mover(posicion)?.let { tablero = it } },
+            modifier = Modifier.fillMaxWidth(0.6f),
+            bloqueado = resuelto,
+            pista = ayuda,
+            flechas = true
+        )
+        if (tablero != InicioPractica) TextButton(onClick = { tablero = InicioPractica }) { Text("Empezar de nuevo") }
     }
 }
 
