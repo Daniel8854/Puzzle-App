@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de Puzzly: cuatro piezas, la de abajo a la derecha torcida. Cabe en la zona segura (66dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Arriba a la izquierda -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,32h12a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
+    <!-- Arriba a la derecha -->
+    <path
+        android:fillColor="#FFFFB020"
+        android:pathData="M60,32h12a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
+    <!-- Abajo a la izquierda -->
+    <path
+        android:fillColor="#FF3DD6B0"
+        android:pathData="M36,56h12a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
+    <!-- Abajo a la derecha, torcida 12° -->
+    <group
+        android:pivotX="66"
+        android:pivotY="66"
+        android:rotation="12">
+        <path
+            android:fillColor="#FFFF5C93"
+            android:pathData="M60,56h12a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
+    </group>
+</vector>

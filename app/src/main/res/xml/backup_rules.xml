@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RNF-15 (T-84): las fotos propias nunca salen del teléfono, tampoco en las copias de seguridad (Android 11 o menos). -->
+<full-backup-content>
+    <exclude domain="file" path="fotos/" />
+    <exclude domain="cache" path="camara/" />
+</full-backup-content>

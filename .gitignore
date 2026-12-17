@@ -33,3 +33,12 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Node (pruebas de reglas y herramientas)
+node_modules/
+*-debug.log
+.firebase/
+
+# Catálogo
+herramientas/catalogo/node_modules/
+herramientas/catalogo/imagenes/
