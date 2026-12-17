@@ -193,84 +193,93 @@ fun PantallaPartida(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        EncabezadoPartida(
-            titulo = entornoActual.titulo,
-            subtitulo = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano} ${nivel.nombre}",
-            alVolver = salir,
-            alPausar = pausarYGuardar
-        )
-        Row(Modifier.fillMaxWidth().tarjeta(RoundedCornerShape(18.dp))) {
-            val contrarreloj = modoJuego == ModoJuego.CONTRARRELOJ
-            // RF-20: cuenta regresiva; en los últimos 10 segundos se pone roja.
-            val urgente = contrarreloj && estado.segundosVisibles <= SEGUNDOS_URGENTES
-            Dato(
-                formatoReloj(estado.segundosVisibles),
-                if (contrarreloj) "Quedan" else "Tiempo",
-                if (urgente) Rojo else MaterialTheme.colorScheme.primary
-            )
-            Dato("${partida.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
-            // Los puntos bajan con el tiempo, los movimientos y las pistas: se ven en vivo para entender el puntaje.
-            val jugadoS = if (contrarreloj) ((modoJuego.limiteMs(nivel) ?: 0L) / 1000 - estado.segundosVisibles).coerceAtLeast(0) else estado.segundosVisibles
-            val puntosAhora = Puntaje.calcular(nivel.tamano, true, jugadoS * 1000, partida.movimientos, partida.pistas)
-            Dato(co.edu.univalle.puzzle.ui.juego.formatoPuntos(puntosAhora), "Puntos", Verde)
-        }
-        Box(
-            Modifier.fillMaxWidth().tarjeta(RoundedCornerShape(20.dp)).padding(8.dp)
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (partida.enPausa) {
-                // RF-14: en pausa el tablero se oculta.
-                Box(
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) { Text("Juego en pausa", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
-            } else {
-                if (verOriginal && entornoActual.imagen != null) {
-                    // RF-16: mientras se mantiene presionada la vista previa; el reloj sigue.
-                    Image(
-                        entornoActual.imagen!!, "Imagen original", contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+            EncabezadoPartida(
+                titulo = entornoActual.titulo,
+                subtitulo = "${modoJuego.nombre} · ${nivel.tamano}×${nivel.tamano} ${nivel.nombre}",
+                alVolver = salir,
+                alPausar = pausarYGuardar
+            )
+            Row(Modifier.fillMaxWidth().tarjeta(RoundedCornerShape(18.dp))) {
+                val contrarreloj = modoJuego == ModoJuego.CONTRARRELOJ
+                // RF-20: cuenta regresiva; en los últimos 10 segundos se pone roja.
+                val urgente = contrarreloj && estado.segundosVisibles <= SEGUNDOS_URGENTES
+                Dato(
+                    formatoReloj(estado.segundosVisibles),
+                    if (contrarreloj) "Quedan" else "Tiempo",
+                    if (urgente) Rojo else MaterialTheme.colorScheme.primary
+                )
+                Dato("${partida.movimientos}", "Movimientos", MaterialTheme.colorScheme.onSurface)
+                // Los puntos bajan con el tiempo, los movimientos y las pistas: se ven en vivo para entender el puntaje.
+                val jugadoS = if (contrarreloj) ((modoJuego.limiteMs(nivel) ?: 0L) / 1000 - estado.segundosVisibles).coerceAtLeast(0) else estado.segundosVisibles
+                val puntosAhora = Puntaje.calcular(nivel.tamano, true, jugadoS * 1000, partida.movimientos, partida.pistas)
+                Dato(co.edu.univalle.puzzle.ui.juego.formatoPuntos(puntosAhora), "Puntos", Verde)
+            }
+            Box(
+                Modifier.fillMaxWidth().tarjeta(RoundedCornerShape(20.dp)).padding(8.dp)
+            ) {
+                if (partida.enPausa) {
+                    // RF-14: en pausa el tablero se oculta.
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) { Text("Juego en pausa", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                } else {
+                    if (verOriginal && entornoActual.imagen != null) {
+                        // RF-16: mientras se mantiene presionada la vista previa; el reloj sigue.
+                        Image(
+                            entornoActual.imagen!!, "Imagen original", contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+                        )
+                    } else TableroPuzzle(
+                        tablero = partida.tablero,
+                        alMover = { posicion ->
+                            val antes = vm.partidaActual().movimientos
+                            vm.mover(posicion)
+                            val ahora = vm.partidaActual()
+                            if (ahora.movimientos == antes && !ahora.enPausa && !ahora.terminada) efectos.error()
+                        },
+                        imagen = entornoActual.imagen,
+                        bloqueado = partida.terminada,
+                        pista = estado.pista,
+                        flechas = ajustes.flechasAyuda,
+                        mostrarNumeros = entornoActual.imagen == null || ajustes.numerosEnPiezas,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                } else TableroPuzzle(
-                    tablero = partida.tablero,
-                    alMover = { posicion ->
-                        val antes = vm.partidaActual().movimientos
-                        vm.mover(posicion)
-                        val ahora = vm.partidaActual()
-                        if (ahora.movimientos == antes && !ahora.enPausa && !ahora.terminada) efectos.error()
-                    },
-                    imagen = entornoActual.imagen,
-                    bloqueado = partida.terminada,
-                    pista = estado.pista,
-                    flechas = ajustes.flechasAyuda,
-                    mostrarNumeros = entornoActual.imagen == null || ajustes.numerosEnPiezas,
-                    modifier = Modifier.fillMaxWidth()
+                }
+            }
+            if (estado.pista != null) {
+                // 05b · Pista: la pieza resaltada en naranja.
+                Text(
+                    "Pista: mueve esta pieza (−${porPista} pts)",
+                    color = NaranjaPista,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NaranjaPista.copy(alpha = 0.12f)).padding(12.dp)
                 )
             }
-        }
-        if (estado.pista != null) {
-            // 05b · Pista: la pieza resaltada en naranja.
-            Text(
-                "Pista: mueve esta pieza (−${porPista} pts)",
-                color = NaranjaPista,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NaranjaPista.copy(alpha = 0.12f)).padding(12.dp)
+            LinearProgressIndicator(
+                progress = { partida.progreso },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                trackColor = MaterialTheme.colorScheme.primaryContainer,
+                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
             )
+            entornoActual.imagen?.let { imagen ->
+                VistaPrevia(imagen, alPresionar = { verOriginal = it })
+            }
         }
-        LinearProgressIndicator(
-            progress = { partida.progreso },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            trackColor = MaterialTheme.colorScheme.primaryContainer,
-            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
-        )
-        entornoActual.imagen?.let { imagen ->
-            VistaPrevia(imagen, alPresionar = { verOriginal = it })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Pista, Reiniciar y Abandonar quedan fijos abajo: se ven sin desplazar la pantalla.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Herramienta(
                 "?", "Pista", "${Pistas.maximo(nivel.tamano) - partida.pistas} · −$porPista pts",
                 habilitada = partida.puedePedirPista && estado.pista == null,

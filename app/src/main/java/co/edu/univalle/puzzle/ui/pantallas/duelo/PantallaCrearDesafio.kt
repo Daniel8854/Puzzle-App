@@ -70,17 +70,25 @@ fun PantallaCrearDesafio(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        EncabezadoCompacto("Duelo VS", "Reta a un amigo al mismo puzzle", "⚔️")
-        val amigos = e.amigos
-        when {
-            amigos == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            amigos.isEmpty() -> SinAmigos(e.miCodigo, alAgregarAmigos)
-            else -> ConAmigos(e, amigos, vm)
+    val amigos = e.amigos
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            EncabezadoCompacto("Duelo VS", "Reta a un amigo al mismo puzzle", "⚔️")
+            when {
+                amigos == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                amigos.isEmpty() -> SinAmigos(e.miCodigo, alAgregarAmigos)
+                else -> ConAmigos(e, amigos, vm)
+            }
+        }
+        // «Enviar desafío» queda fijo abajo: se ve aunque la lista de amigos sea larga.
+        if (!amigos.isNullOrEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) { EnviarDesafio(e, vm) }
         }
     }
 }
@@ -116,6 +124,11 @@ private fun ConAmigos(e: EstadoCrearDesafio, amigos: List<JugadorEncontrado>, vm
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Botón de enviar con su aviso: a quién se reta y cuánto tiempo tiene para aceptar. */
+@Composable
+private fun EnviarDesafio(e: EstadoCrearDesafio, vm: CrearDesafioViewModel) {
     val nombre = e.amigoElegido?.nombre?.substringBefore(' ').orEmpty()
     if (e.activo != null) {
         Text(
