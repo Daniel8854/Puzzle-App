@@ -23,7 +23,7 @@ class PistasTest {
 
     @Test
     fun `seguir las pistas resuelve cualquier tablero inicial (RF-15)`() {
-        for (tamano in 3..5) for (semilla in 1L..5L) {
+        for (tamano in 3..7) for (semilla in 1L..5L) {
             val mezclado = TableroInicial.generar(tamano, semilla)
             val pasos = resolverConPistas(mezclado, mutableListOf(), mezclado.camino.size)
             assertTrue(pasos <= mezclado.camino.size)
@@ -60,6 +60,8 @@ class PistasTest {
         assertEquals(3, Pistas.maximo(3))
         assertEquals(5, Pistas.maximo(4))
         assertEquals(8, Pistas.maximo(5))
+        assertEquals(10, Pistas.maximo(6))
+        assertEquals(12, Pistas.maximo(7))
         var p = Partida.nueva(Mezcla.mezclar(3, 2L), 0)
         repeat(3) { p = p.usarPista() }
         assertEquals(3, p.pistas)

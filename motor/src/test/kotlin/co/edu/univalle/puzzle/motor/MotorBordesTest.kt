@@ -75,7 +75,7 @@ class MotorBordesTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `no hay puntaje para tableros de otros tamanos`() {
-        Puntaje.coeficientes(6)
+        Puntaje.coeficientes(8)
     }
 
     @Test
