@@ -24,8 +24,9 @@ verás tres pantallas de bienvenida que explican cómo se juega; puedes saltarla
 
 ### Cómo se juega
 
-El tablero tiene una casilla vacía. Toca una pieza que esté junto al hueco, o deslízala hacia él,
-para moverla. Ganas cuando todas las piezas quedan en su lugar y la imagen está completa.
+El tablero tiene una casilla vacía. Toca una pieza que esté junto al hueco, o arrástrala hacia él,
+para moverla: la pieza sigue tu dedo y, si la sueltas muy pronto, vuelve a su lugar. Antes de la primera
+partida puedes practicar en un tablero pequeño. Ganas cuando todas las piezas quedan en su lugar y la imagen está completa.
 
 ### Modos y dificultad
 
