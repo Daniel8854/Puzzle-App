@@ -29,14 +29,17 @@ import co.edu.univalle.puzzle.dominio.duelo.AvanceDuelo
 import co.edu.univalle.puzzle.dominio.duelo.Conexion
 import co.edu.univalle.puzzle.dominio.duelo.TipoAviso
 import co.edu.univalle.puzzle.dominio.duelo.EstadoValidacion
+import co.edu.univalle.puzzle.dominio.duelo.CeldaDesglose
 import co.edu.univalle.puzzle.dominio.duelo.DesgloseDuelo
 import co.edu.univalle.puzzle.dominio.duelo.FilaDesglose
+import co.edu.univalle.puzzle.dominio.duelo.ResultadoSubido
 import co.edu.univalle.puzzle.dominio.duelo.TituloResultado
 import co.edu.univalle.puzzle.ui.pantallas.perfil.AnuncioLogro
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -46,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import co.edu.univalle.puzzle.ui.tema.Iconos
+import co.edu.univalle.puzzle.ui.tema.PuzzleTheme
 import co.edu.univalle.puzzle.ui.tema.DialogoPuzzly
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +62,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -436,6 +442,11 @@ private fun Final(
                 TituloResultado.para(d, yo, e.validacion, nombreRival),
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center
             )
+            if (e.validacion != EstadoValidacion.VALIDANDO) {
+                TituloResultado.explicacion(d, yo, mio, delRival, nombreRival)?.let {
+                    Text(it, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                }
+            }
             Text(
                 listOfNotNull(e.tituloImagen, Desafios.etiqueta(d.dificultad), "En vivo").joinToString(" · "),
                 color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium
@@ -457,9 +468,16 @@ private fun Final(
             )
         }
         // Tabla · Desglose de puntos
-        if (!cancelado) {
+        // Aparece cuando termina la validación, igual que los puntos de las tarjetas.
+        if (!cancelado && !validando) {
             Text("Así se calcularon los puntos", fontWeight = FontWeight.Bold)
-            TablaDesglose(DesgloseDuelo.filas(d.dificultad, mio, delRival), nombreRival)
+            TablaDesglose(DesgloseDuelo.filas(d.dificultad, mio, delRival), nombreRival, gane)
+            if (mio?.completada != true || delRival?.completada != true) {
+                Text(
+                    "Solo suma puntos quien termina el puzzle.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         // Estado · validación (T-41) o abandono (09d)
         val abandono = TituloResultado.abandono(d, yo, nombreRival)
@@ -470,7 +488,7 @@ private fun Final(
         }
         // T-59 (RF-46): logros desbloqueados con el duelo.
         e.logrosNuevos.forEach { AnuncioLogro(it) }
-        if (!cancelado && e.validacion != EstadoValidacion.VALIDANDO) {
+        if (!cancelado && !validando && vm.trofeos() > 0) {
             Text(
                 "+${vm.trofeos()} trofeos de temporada",
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold
@@ -508,37 +526,74 @@ private fun TarjetaResultado(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         AvatarDuelo(jugador ?: JugadorEncontrado("", nombre, 0), 44.dp)
-        Text(nombre, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(nombre, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(rol, style = MaterialTheme.typography.labelSmall, color = if (ganador) verdeTexto() else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(puntos, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("puntos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/**
+ * Tabla de puntos: cada celda lleva arriba los puntos y abajo de dónde salen (tiempo, movimientos, pistas),
+ * así no se mezclan ni se parten en pantallas angostas. El total de quien ganó va en verde.
+ */
 @Composable
-private fun TablaDesglose(filas: List<FilaDesglose>, nombreRival: String) {
+private fun TablaDesglose(filas: List<FilaDesglose>, nombreRival: String, gane: Boolean?) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
-        FilaTabla("Criterio", null, "Tú", nombreRival, encabezado = true)
-        filas.forEach { FilaTabla(it.criterio, it.regla, it.mio, it.delRival, total = it.criterio == "Total") }
+        FilaTabla(destacada = true, criterio = { Text("") }, mio = { TituloColumna("Tú") }, delRival = { TituloColumna(nombreRival) })
+        filas.forEachIndexed { i, f ->
+            val total = i == filas.lastIndex
+            if (i > 0 && !total) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            FilaTabla(
+                destacada = total,
+                criterio = {
+                    Text(f.criterio, fontWeight = if (total) FontWeight.Bold else FontWeight.Medium)
+                    f.regla?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                },
+                mio = { Celda(f.mio, total, ganador = gane == true) },
+                delRival = { Celda(f.delRival, total, ganador = gane == false) }
+            )
+        }
     }
 }
 
 @Composable
-private fun FilaTabla(criterio: String, regla: String?, mio: String, delRival: String, encabezado: Boolean = false, total: Boolean = false) {
-    val peso = if (encabezado || total) FontWeight.Bold else FontWeight.Normal
+private fun FilaTabla(
+    destacada: Boolean,
+    criterio: @Composable () -> Unit,
+    mio: @Composable () -> Unit,
+    delRival: @Composable () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth()
-            .background(if (encabezado || total) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+            .background(if (destacada) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(Modifier.weight(1.3f)) {
-            Text(criterio, fontWeight = peso)
-            regla?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Text(mio, Modifier.weight(1f), textAlign = TextAlign.End, fontWeight = peso)
-        Text(delRival, Modifier.weight(1f), textAlign = TextAlign.End, fontWeight = peso)
+        Column(Modifier.weight(1.3f)) { criterio() }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { mio() }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { delRival() }
+    }
+}
+
+@Composable
+private fun TituloColumna(nombre: String) {
+    Text(nombre, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun Celda(celda: CeldaDesglose, total: Boolean, ganador: Boolean) {
+    Text(
+        celda.puntos,
+        fontWeight = if (total) FontWeight.ExtraBold else FontWeight.SemiBold,
+        style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+        color = if (total && ganador) verdeTexto() else MaterialTheme.colorScheme.onSurface,
+        maxLines = 1
+    )
+    celda.detalle?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -582,5 +637,29 @@ private fun FilaJugador(jugador: JugadorEncontrado?, nombre: String, detalle: St
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(estado, color = color, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, name = "09 · Tabla, los dos terminaron")
+@Composable
+private fun VistaTablaCompleta() = PuzzleTheme {
+    Box(Modifier.padding(16.dp)) {
+        TablaDesglose(
+            DesgloseDuelo.filas(
+                5, ResultadoSubido(true, 312, 525_000, 2, 2125, ""), ResultadoSubido(true, 1_048, 755_000, 8, 374, "")
+            ),
+            "Maximiliano", gane = true
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, name = "09 · Tabla, uno no terminó")
+@Composable
+private fun VistaTablaSinTerminar() = PuzzleTheme {
+    Box(Modifier.padding(16.dp)) {
+        TablaDesglose(
+            DesgloseDuelo.filas(3, ResultadoSubido(false, 96, 300_000, 1, 0, ""), ResultadoSubido(true, 60, 90_000, 1, 785, "")),
+            "Laura", gane = false
+        )
     }
 }
